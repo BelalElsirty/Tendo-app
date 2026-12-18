@@ -40,7 +40,8 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "export:web": "expo export --platform web"
+    "export:web": "expo export --platform web",
+    "test:tz": "for tz in UTC Pacific/Kiritimati Pacific/Apia America/St_Johns Australia/Lord_Howe; do echo \"TZ=$tz\"; TZ=$tz vitest run --silent || exit 1; done"
   },
   "private": true
 }
