@@ -108,6 +108,28 @@ export function summarize(ds: DayScore, recovery: boolean, threshold: number): D
     skippedIds: ds.skipped.map(c => c.id),
     planned: ds.planned.map(c => c.id),
     success: score === null ? null : score >= threshold,
+    threshold,
+  };
+}
+
+/**
+ * A closed day's summary with one commitment removed, as after a permanent delete. The totals are
+ * recomputed from the remaining frozen items so the headline still reconciles with the breakdown.
+ * Success uses the threshold the day closed with (`fallbackThreshold` for days closed before it was
+ * recorded).
+ */
+export function summaryWithout(s: DaySummary, id: string, fallbackThreshold: number): DaySummary {
+  const items = s.items.filter(i => i.id !== id);
+  const possible = items.reduce((a, i) => a + i.points, 0);
+  const earned = items.reduce((a, i) => a + i.points * i.credit, 0);
+  const status = s.status === 'recovery' ? 'recovery' : possible === 0 ? 'empty' : 'scored';
+  const score = status === 'scored' ? Math.round((earned / possible) * 100) : null;
+  const threshold = s.threshold ?? fallbackThreshold;
+  return {
+    ...s, items, possible, earned, status, score,
+    skippedIds: s.skippedIds.filter(x => x !== id),
+    planned: s.planned?.filter(x => x !== id),
+    success: score === null ? null : score >= threshold,
   };
 }
 

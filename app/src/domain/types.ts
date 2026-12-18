@@ -99,6 +99,8 @@ export interface DaySummary {
   planned?: string[];
   /** Whether the day met the success threshold in force when it closed. */
   success: boolean | null;
+  /** That threshold. Absent on days closed by earlier builds. */
+  threshold?: number;
 }
 
 export interface DayRecord {

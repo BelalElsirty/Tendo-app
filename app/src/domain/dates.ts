@@ -98,6 +98,16 @@ export function calendarDate(at: Date, timeZone?: string): DateKey {
 }
 
 /**
+ * A custom day end must fall in the night, 21:00–05:59. Outside it the "day end" would close the day
+ * in the afternoon (13:00 reads as 1 PM, -660 minutes). Product decision: the PRD gives no range.
+ */
+export function isValidCustomDayEnd(hm: string): boolean {
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(hm)) return false;
+  const h = Number(hm.slice(0, 2));
+  return h >= 21 || h < 6;
+}
+
+/**
  * The Tendo day `now` belongs to, given the user's day-end boundary. The offset comes off the wall
  * clock, not the instant: "my day ends at 3 AM" means 3 AM on the clock, even on the night the clocks
  * change. Mirrors private.tendo_today() in the database. Omit `timeZone` on the device.

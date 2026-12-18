@@ -121,3 +121,23 @@ describe('accounts on a shared device', () => {
     expect([...disk.keys()].filter(k => k.includes(':account:'))).toEqual([]);
   });
 });
+
+describe('stay signed in', () => {
+  it('signs out on the next launch when unticked, keeping the data for later', async () => {
+    await setUp('ari@example.com', 'Journal');
+    await useTendo.getState().signOut();
+    await useTendo.getState().signedIn({ email: 'ari@example.com', name: 'Ari', provider: 'email', staySignedIn: false });
+    expect(useTendo.getState().stage).toBe('ready');
+
+    await useTendo.getState().onLaunch();
+    expect(useTendo.getState().stage).toBe('signedOut');
+    await useTendo.getState().signedIn({ email: 'ari@example.com', name: 'Ari', provider: 'email' });
+    expect(names()).toEqual(['Journal']);
+  });
+
+  it('leaves accounts saved by earlier builds signed in', async () => {
+    await setUp('ari@example.com', 'Journal'); // no staySignedIn field, as older saves
+    await useTendo.getState().onLaunch();
+    expect(useTendo.getState().stage).toBe('ready');
+  });
+});

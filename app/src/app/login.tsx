@@ -24,7 +24,7 @@ export default function Login() {
     if (!pw) return setErr('Enter your password.');
     setBusy(true);
     try {
-      await signedIn(await localAuth.signIn(email.trim(), pw));
+      await signedIn({ ...(await localAuth.signIn(email.trim(), pw)), staySignedIn: remember });
       router.replace('/');
     } catch {
       setErr(SWITCH_FAILED);
@@ -35,7 +35,7 @@ export default function Login() {
 
   async function sso(provider: 'apple' | 'google') {
     try {
-      await signedIn(await localAuth.signInWithProvider(provider));
+      await signedIn({ ...(await localAuth.signInWithProvider(provider)), staySignedIn: remember });
       router.replace('/');
     } catch {
       setErr(SWITCH_FAILED);

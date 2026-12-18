@@ -65,3 +65,21 @@ describe('clock errors', () => {
     expect(day.entries[id].state).toBe('done');
   });
 });
+
+describe('editing after the first record', () => {
+  it('changes the target and unit but keeps the tracking type', () => {
+    const id = state().addCommitment({
+      name: 'Water', category: 'Body', track: 'amount', target: 2, unit: 'L', pattern: { kind: 'daily' },
+      startDate: '2026-12-01', endDate: null, timeOfDay: 'any', why: '',
+    });
+    state().setProgress(id, 1);
+    state().updateCommitment(id, {
+      name: 'Water', category: 'Body', track: 'duration', target: 8, unit: 'glasses', pattern: { kind: 'daily' },
+      startDate: '2026-12-01', endDate: null, timeOfDay: 'any', why: '',
+    });
+    const c = state().commitments.find(x => x.id === id)!;
+    expect(c.track).toBe('amount');
+    expect(c.target).toBe(8);
+    expect(c.unit).toBe('glasses');
+  });
+});

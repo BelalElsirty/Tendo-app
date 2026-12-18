@@ -43,7 +43,9 @@ export default function Create() {
   const showMeaningful = !editing && activeCount >= MEANINGFUL_LIMIT && !st.settings.manyDismissed;
   const lib = LIBRARY[d.category];
   const shown = showAll ? lib : lib.slice(0, SUGGESTIONS_SHOWN);
-  const ready = !!d.name.trim() && (d.track !== 'amount' || d.unit !== 'Custom' || !!d.customUnit.trim());
+  const ready = !!d.name.trim() && (d.track !== 'amount' || d.unit !== 'Custom' || !!d.customUnit.trim())
+    // A "specific days" schedule with no days would never be due.
+    && (d.track === 'weekly' || d.pattern.kind !== 'days' || d.pattern.days.length > 0);
   const step = targetStep(d.track, d.unit);
   const unitName = d.track === 'amount' ? (d.unit === 'Custom' ? d.customUnit.trim() || 'unit' : d.unit) : '';
 

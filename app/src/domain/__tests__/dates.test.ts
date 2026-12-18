@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, calendarDate, daysBetween, longLabel, tendoDate, weekday, weekStart } from '../dates';
+import { addDays, calendarDate, daysBetween, isValidCustomDayEnd, longLabel, tendoDate, weekday, weekStart } from '../dates';
 
 // These run in CI under several host timezones (npm run test:tz). Nothing here may depend on the
 // timezone of the machine running it: a phone in Auckland and a server in UTC must agree.
@@ -45,5 +45,12 @@ describe('the Tendo day for a moment, in a given timezone', () => {
     // Subtracting 3 hours from the instant instead would land on 23:30 PST and wrongly say the 7th.
     expect(tendoDate(instant, 180, 'America/Los_Angeles')).toBe('2026-03-08');
     expect(tendoDate(new Date('2026-03-08T10:30:00Z'), 240, 'America/Los_Angeles')).toBe('2026-03-07'); // 4 AM end
+  });
+});
+
+describe('custom day end', () => {
+  it('accepts night times only', () => {
+    for (const ok of ['21:00', '23:59', '00:30', '05:59']) expect(isValidCustomDayEnd(ok), ok).toBe(true);
+    for (const bad of ['06:00', '12:00', '13:00', '20:59', '24:00', '9:00', 'ab:cd']) expect(isValidCustomDayEnd(bad), bad).toBe(false);
   });
 });

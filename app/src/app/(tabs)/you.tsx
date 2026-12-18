@@ -2,8 +2,8 @@ import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { addDays, formatClock } from '../../domain/dates';
-import { toneNote } from '../../domain/tone';
+import { addDays, dayEndOffset, formatClock, isValidCustomDayEnd, tendoDate } from '../../domain/dates';
+import { countWord, toneNote } from '../../domain/tone';
 import { DAY_ENDS, THRESHOLDS, type DayEnd } from '../../domain/types';
 import { useTendo } from '../../state/store';
 import { useDayNumber, useTodayModel } from '../../state/todayModel';
@@ -21,7 +21,7 @@ export default function You() {
   const st = useTendo();
   const m = useTodayModel();
   const dayNo = useDayNumber();
-  const [sheet, setSheet] = useState<null | 'dayEnd' | 'delete'>(null);
+  const [sheet, setSheet] = useState<null | 'dayEnd' | 'dayEndConfirm' | 'delete'>(null);
   const [dayEnd, setDayEnd] = useState<DayEnd>(st.settings.dayEnd);
   const [custom, setCustom] = useState(st.settings.dayEndCustom);
   const [confirm, setConfirm] = useState('');
@@ -33,7 +33,13 @@ export default function You() {
   const weekAvg = week.length ? Math.round(week.reduce((s, d) => s + (d.summary!.score ?? 0), 0) / week.length) : null;
   const active = st.commitments.filter(c => c.lifecycle === 'active').length;
   const dayEndLabel = st.settings.dayEnd === 'Custom' ? formatClock(st.settings.dayEndCustom) : st.settings.dayEnd;
-  const customValid = /^([01]\d|2[0-3]):[0-5]\d$/.test(custom);
+  const customValid = isValidCustomDayEnd(custom);
+  const newDayEndLabel = dayEnd === 'Custom' ? formatClock(custom) : dayEnd;
+  function saveDayEnd() {
+    st.updateSettings({ dayEnd, dayEndCustom: custom });
+    setSheet(null);
+    toast('Your day now ends at ' + newDayEndLabel + '.');
+  }
 
   return (
     <Screen>
@@ -129,11 +135,20 @@ export default function You() {
           <Field value={custom} onChangeText={t => setCustom(t.replace(/[^\d:]/g, '').slice(0, 5))} placeholder="00:30" accessibilityLabel="Custom day end, 24-hour"
             error={!customValid} style={{ marginTop: 10, backgroundColor: p.bg }} />
         ) : null}
+        {dayEnd === 'Custom' ? <Muted style={{ marginTop: 6 }}>24-hour time between 21:00 and 05:59.</Muted> : null}
         <Button label="Save" disabled={dayEnd === 'Custom' && !customValid} style={{ marginTop: 18 }} onPress={() => {
-          st.updateSettings({ dayEnd, dayEndCustom: custom });
-          setSheet(null);
-          toast('Your day now ends at ' + (dayEnd === 'Custom' ? formatClock(custom) : dayEnd) + '.');
+          // An earlier day end that has already passed tonight would close today on the spot. Say so first.
+          if (tendoDate(new Date(), dayEndOffset(dayEnd, custom)) > st.today) setSheet('dayEndConfirm');
+          else saveDayEnd();
         }} />
+      </Sheet>
+
+      <Sheet visible={sheet === 'dayEndConfirm'} onClose={() => setSheet('dayEnd')} title={'It’s already past ' + newDayEndLabel + '.'}>
+        <T size={13.5} color={p.secondary} style={{ marginTop: 10, lineHeight: 20 }}>
+          Saving closes today now. {m.left ? countWord(m.left) + ' unfinished ' + (m.left === 1 ? 'commitment counts' : 'commitments count') + ' as missed.' : 'Everything due today is done.'} This can’t be undone.
+        </T>
+        <Button label="Save and close today" kind="danger" style={{ marginTop: 18 }} onPress={saveDayEnd} />
+        <TextLink label="Keep my current day end" color={p.textSoft} center size={14} onPress={() => setSheet(null)} style={{ marginTop: 10 }} />
       </Sheet>
 
       <Sheet visible={sheet === 'delete'} onClose={() => setSheet(null)} title="Delete your account?">

@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { closeDays, rewindDays } from '../domain/close';
 import { addDays, dayEndOffset, tendoDate, toKey } from '../domain/dates';
-import { emptyDay, entryOf } from '../domain/score';
+import { emptyDay, entryOf, summaryWithout } from '../domain/score';
 import { currentSchedule, isWeekly } from '../domain/schedule';
 import type {
   Category, Commitment, DateKey, DayEnd, DayRecord, Entry, Mood, SchedulePattern, Threshold, TimeOfDay, Tone, TrackType,
@@ -34,6 +34,8 @@ export interface Account {
   email: string;
   provider: Provider;
   ageConfirmed: boolean;
+  /** "Stay signed in" from the sign-in screen. Off: the next launch signs out. Missing on older saves: on. */
+  staySignedIn?: boolean;
   usernameChangedOn: DateKey | null;
   startedOn: DateKey;
 }
@@ -90,7 +92,9 @@ interface Actions {
   startRegistration(input: { name: string; username: string; email: string; provider: Provider; ageConfirmed: boolean }): Promise<'new' | 'existing'>;
   confirmEmail(): void;
   /** Switches to the account that signed in, restoring its saved data if this device has any. */
-  signedIn(input: { email: string; name: string; provider: Provider }): Promise<void>;
+  signedIn(input: { email: string; name: string; provider: Provider; staySignedIn?: boolean }): Promise<void>;
+  /** Runs once per launch: signs out an account that chose not to stay signed in. */
+  onLaunch(): Promise<void>;
   setUsername(username: string, ageConfirmed?: boolean): void;
   completeOnboarding(input: { commitments: CommitmentDraft[]; dayEnd: DayEnd; dayEndCustom: string; threshold: Threshold }): void;
   /** Saves the account's data under its own key, then clears the store. Rejects (changing nothing) if the save fails. */
@@ -262,25 +266,25 @@ export const useTendo = create<TendoState>()(
         confirmEmail() {
           set(s => ({ stage: s.account?.username ? 'onboarding' : 'username' }));
         },
-        async signedIn({ email, name, provider }) {
+        async signedIn({ email, name, provider, staySignedIn = true }) {
           const key = accountKey({ email, provider });
           const s = get();
           if (s.account && accountKey(s.account) === key) {
-            set({ stage: stageFor(s) });
+            set({ stage: stageFor(s), account: { ...s.account, staySignedIn } });
             return;
           }
           // Whoever was here before (for example data left signed-out by an earlier build) is parked first.
           await park();
           const saved = await unpark(key);
           if (saved) {
-            set({ ...saved, stage: stageFor(saved) });
+            set({ ...saved, stage: stageFor(saved), account: saved.account && { ...saved.account, staySignedIn } });
             get().rollover();
             return;
           }
           set({
             ...initial(),
             stage: 'username',
-            account: { name, username: '', email, provider, ageConfirmed: false, usernameChangedOn: null, startedOn: get().today },
+            account: { name, username: '', email, provider, ageConfirmed: false, usernameChangedOn: null, startedOn: get().today, staySignedIn },
           });
         },
         setUsername(username, ageConfirmed) {
@@ -308,6 +312,10 @@ export const useTendo = create<TendoState>()(
               commitments: commitments.map((d, i) => fromDraft({ ...d, startDate: today }, today, i)),
             };
           });
+        },
+        async onLaunch() {
+          const s = get();
+          if (s.stage !== 'signedOut' && s.account?.staySignedIn === false) await get().signOut();
         },
         async signOut() {
           await park();
@@ -370,7 +378,11 @@ export const useTendo = create<TendoState>()(
           const typeLocked = !!c.firstRecordOn;
           patchCommitment(id, {
             name: d.name.trim(), category: d.category, timeOfDay: d.timeOfDay, why: d.why.trim() || null, schedules,
-            ...(typeLocked ? {} : { track: d.track, target: d.track === 'simple' ? null : d.target, unit: d.unit }),
+            // Only the tracking type locks after the first record (PRD §12). Target and unit stay editable:
+            // closed days froze their credit at close, so changing them never rewrites history.
+            ...(typeLocked
+              ? { target: c.track === 'simple' ? null : d.target, unit: c.track === 'amount' ? d.unit : c.unit }
+              : { track: d.track, target: d.track === 'simple' ? null : d.target, unit: d.unit }),
           });
         },
         pause(id, until) {
@@ -395,7 +407,7 @@ export const useTendo = create<TendoState>()(
                 ...d, entries,
                 priorityId: d.priorityId === id ? null : d.priorityId,
                 // Permanent delete removes the commitment from history too (confirmed by the user first).
-                summary: d.summary ? { ...d.summary, items: d.summary.items.filter(i => i.id !== id), skippedIds: d.summary.skippedIds.filter(x => x !== id) } : null,
+                summary: d.summary ? summaryWithout(d.summary, id, s.settings.threshold) : null,
               };
             }
             return { commitments: s.commitments.filter(c => c.id !== id), days };

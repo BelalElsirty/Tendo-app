@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { adaptiveWeight, closeDays } from '../close';
 import { addDays, dayEndOffset, tendoDate, weekday, weekStart } from '../dates';
 import { isDueOn, patternLabel, scheduleSummary } from '../schedule';
-import { creditFor, formatPoints, scoreDay, summarize, weeklyCount } from '../score';
+import { creditFor, formatPoints, scoreDay, summarize, summaryWithout, weeklyCount } from '../score';
 import { bestCommitmentStreak, commitmentStreak, personalStreak, recentDots } from '../streaks';
 import { coachLine, leanFor } from '../tone';
 import type { DayRecord } from '../types';
@@ -231,6 +231,20 @@ describe('pausing keeps a streak', () => {
     const resumed = { ...paused, lifecycle: 'active' as const };
     const days = { ...res.days, '2026-09-22': day('2026-09-22', { [c.id]: { state: 'done' } }) };
     expect(commitmentStreak(resumed, days, '2026-09-22')).toBe(2);
+  });
+});
+
+describe('permanent delete', () => {
+  it('recomputes a closed day so the score still reconciles', () => {
+    const a = commitment(), b = commitment();
+    const { days } = closeDays({
+      commitments: [a, b], days: { '2026-09-01': day('2026-09-01', { [a.id]: { state: 'done' } }) },
+      since: '2026-09-01', today: '2026-09-02', threshold: 80,
+    });
+    expect(days['2026-09-01'].summary).toMatchObject({ score: 50, success: false });
+    const after = summaryWithout(days['2026-09-01'].summary!, b.id, 70);
+    expect(after).toMatchObject({ score: 100, possible: 10, earned: 10, success: true, threshold: 80 });
+    expect(summaryWithout(after, a.id, 70)).toMatchObject({ status: 'empty', score: null, success: null });
   });
 });
 
