@@ -42,7 +42,7 @@ export default function Username() {
 
   return (
     <Screen gutter={24}>
-      <BackLink label="Back" onPress={() => { if (editing) router.back(); else { signOut(); router.replace('/welcome'); } }} />
+      <BackLink label="Back" onPress={async () => { if (editing) router.back(); else { await signOut(); router.replace('/welcome'); } }} />
       <Display style={{ marginTop: 16 }}>{editing ? 'Change username' : 'Choose a username'}</Display>
       <Body style={{ marginTop: 12, maxWidth: 300 }}>Friends find you by it. It's the only thing people can search for.</Body>
       {locked && changedOn ? (

@@ -105,7 +105,14 @@ export default function You() {
         <ListRow label="Terms of Service" onPress={() => router.push({ pathname: '/legal', params: { kind: 'terms' } })} />
         <ListRow label="About Tendo" value={'v' + (Constants.expoConfig?.version ?? '1.0.0')} last />
       </List>
-      <TextLink label="Sign out" color={p.muted} center size={13} style={{ marginTop: 18 }} onPress={() => { st.signOut(); router.replace('/welcome'); }} />
+      <TextLink label="Sign out" color={p.muted} center size={13} style={{ marginTop: 18 }} onPress={async () => {
+        try {
+          await st.signOut();
+          router.replace('/welcome');
+        } catch {
+          toast('Couldn’t save your data before signing out, so you’re still signed in. Try again.');
+        }
+      }} />
       <View style={{ marginTop: 26 }}>
         <List>
           <ListRow label="Delete account" danger onPress={() => { setConfirm(''); setSheet('delete'); }} last />
@@ -137,7 +144,16 @@ export default function You() {
         <Field value={confirm} onChangeText={setConfirm} placeholder="DELETE" autoCapitalize="characters" accessibilityLabel="Type DELETE to confirm"
           style={{ marginTop: 14, backgroundColor: p.bg }} />
         <Button label="Delete account" kind="danger" disabled={confirm.trim().toUpperCase() !== 'DELETE'} style={{ marginTop: 16 }}
-          onPress={() => { setSheet(null); st.deleteAccount(); router.replace('/welcome'); toast('Account deleted.'); }} />
+          onPress={async () => {
+            setSheet(null);
+            try {
+              await st.deleteAccount();
+              router.replace('/welcome');
+              toast('Account deleted.');
+            } catch {
+              toast('Couldn’t delete the account. Nothing was removed. Try again.');
+            }
+          }} />
         <TextLink label="Cancel" color={p.textSoft} center size={14} onPress={() => setSheet(null)} style={{ marginTop: 10 }} />
       </Sheet>
     </Screen>

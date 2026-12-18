@@ -70,6 +70,10 @@ The domain layer is deliberately framework-free so the same functions can run in
 ## Security and privacy
 
 - RLS on every table. Personal commitments, entries, mood and reflections are owner-only, with no policy granting any other role read access.
+- RLS picks rows, never columns. Every table a user can write also has column grants limiting what they may change (members may only `muted`; days only mood, check-in and priority). Anything needing a lock, the server's clock or several writes runs in a `SECURITY DEFINER` function (`respond_friend_request`, `take_recovery_day`, the nudge stamp). See `supabase/migrations/20261218000000_security_hardening.sql`.
+- Helpers that read past RLS live in the `private` schema, which the API doesn't serve; policies still call them.
+- `supabase/tests/rules.sql` replays each known attack and checks it's refused for the intended reason. The test stub grants privileges through default privileges, as Supabase does, so a migration's REVOKE is tested as it really behaves.
+- One device, several accounts: the persisted store holds only the signed-in account. Sign-out parks its data under `tendo-v1:account:<provider:email>` and clears the store; signing in as that account restores it (`src/state/store.ts`). Phase 2 keys this by user id.
 - Group visibility is a function of membership plus the member's privacy settings; group scores read only shared-commitment tables.
 - Blocking is enforced in RLS (`not exists blocks …`), so a blocked user cannot see, add, invite or nudge.
 - Account deletion: an Edge Function deactivates immediately, purges primary rows within 7 days, anonymises shared-group history to "Former member".

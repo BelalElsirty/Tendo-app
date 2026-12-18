@@ -6,10 +6,12 @@ import { useTendo } from '../state/store';
 import { usePalette } from '../theme/useTheme';
 import { BackLink, Body, Box, Button, Display, Divider, Field, Screen, T, TextLink } from '../ui/kit';
 
+const SWITCH_FAILED = 'Couldn’t switch accounts on this device. Nothing was removed. Try again.';
+
 export default function Login() {
   const p = usePalette();
   const signedIn = useTendo(s => s.signedIn);
-  const [email, setEmail] = useState(useTendo.getState().account?.email ?? '');
+  const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [remember, setRemember] = useState(true);
@@ -21,15 +23,23 @@ export default function Login() {
     if (!isValidEmail(email)) return setErr('That email doesn’t look right.');
     if (!pw) return setErr('Enter your password.');
     setBusy(true);
-    const u = await localAuth.signIn(email.trim(), pw);
-    setBusy(false);
-    signedIn(u);
-    router.replace('/');
+    try {
+      await signedIn(await localAuth.signIn(email.trim(), pw));
+      router.replace('/');
+    } catch {
+      setErr(SWITCH_FAILED);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function sso(provider: 'apple' | 'google') {
-    signedIn(await localAuth.signInWithProvider(provider));
-    router.replace('/');
+    try {
+      await signedIn(await localAuth.signInWithProvider(provider));
+      router.replace('/');
+    } catch {
+      setErr(SWITCH_FAILED);
+    }
   }
 
   return (

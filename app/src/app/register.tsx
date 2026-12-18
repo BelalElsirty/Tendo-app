@@ -6,6 +6,7 @@ import { useTendo } from '../state/store';
 import { usePalette } from '../theme/useTheme';
 import { BackLink, Body, Box, Button, Display, Divider, Field, Muted, Screen, T, TextLink } from '../ui/kit';
 import { LegalLine } from '../ui/Legal';
+import { toast } from '../ui/Toast';
 
 export default function Register() {
   const p = usePalette();
@@ -30,16 +31,27 @@ export default function Register() {
     if (pw.length < 8) return setErr('Password needs at least 8 characters.');
     if (!age) return setErr('Tendo is for people 16 and older.');
     setBusy(true);
-    await localAuth.register({ name: name.trim(), email: email.trim(), password: pw });
-    setBusy(false);
-    startRegistration({ name: name.trim(), username: user.trim(), email: email.trim(), provider: 'email', ageConfirmed: true });
-    router.replace('/verify');
+    try {
+      await localAuth.register({ name: name.trim(), email: email.trim(), password: pw });
+      const res = await startRegistration({ name: name.trim(), username: user.trim(), email: email.trim(), provider: 'email', ageConfirmed: true });
+      if (res === 'existing') toast('This device already has that account. Welcome back.');
+      router.replace('/');
+    } catch {
+      setErr('Couldn’t set up the account on this device. Nothing was removed. Try again.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function sso(provider: 'apple' | 'google') {
-    const u = await localAuth.signInWithProvider(provider);
-    startRegistration({ name: name.trim() || u.name, username: '', email: u.email, provider, ageConfirmed: false });
-    router.replace('/username');
+    try {
+      const u = await localAuth.signInWithProvider(provider);
+      const res = await startRegistration({ name: name.trim() || u.name, username: '', email: u.email, provider, ageConfirmed: false });
+      if (res === 'existing') toast('This device already has that account. Welcome back.');
+      router.replace('/');
+    } catch {
+      setErr('Couldn’t set up the account on this device. Nothing was removed. Try again.');
+    }
   }
 
   const userHintColor = us === 'ok' ? p.olive : us === 'empty' ? p.muted : p.dangerSoft;

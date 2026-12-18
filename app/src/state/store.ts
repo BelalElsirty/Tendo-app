@@ -76,13 +76,21 @@ interface Actions {
   /** Recomputes the Tendo date and closes any finished days. Safe to call often. */
   rollover(now?: Date): void;
 
-  startRegistration(input: { name: string; username: string; email: string; provider: Provider; ageConfirmed: boolean }): void;
+  /**
+   * Starts a new account. If this device already holds saved data for the same sign-in, that data
+   * is restored instead and `'existing'` is returned (with real auth, the server would refuse the
+   * duplicate and send the user to sign in).
+   */
+  startRegistration(input: { name: string; username: string; email: string; provider: Provider; ageConfirmed: boolean }): Promise<'new' | 'existing'>;
   confirmEmail(): void;
-  signedIn(input: { email: string; name: string; provider: Provider }): void;
+  /** Switches to the account that signed in, restoring its saved data if this device has any. */
+  signedIn(input: { email: string; name: string; provider: Provider }): Promise<void>;
   setUsername(username: string, ageConfirmed?: boolean): void;
   completeOnboarding(input: { commitments: CommitmentDraft[]; dayEnd: DayEnd; dayEndCustom: string; threshold: Threshold }): void;
-  signOut(): void;
-  deleteAccount(): void;
+  /** Saves the account's data under its own key, then clears the store. Rejects (changing nothing) if the save fails. */
+  signOut(): Promise<void>;
+  /** Removes the account's data from this device, saved copy included. */
+  deleteAccount(): Promise<void>;
 
   setMood(mood: Mood | null): void;
   finishCheckin(priorityId: string | null): void;
@@ -115,6 +123,33 @@ const initial = (): Data => ({
   commitments: [], days: {}, today: toKey(new Date()),
 });
 
+// ── One store, many accounts ─────────────────────────────────────────────────
+// The persisted store only ever holds the signed-in account. Signing out "parks" that account's data
+// under a key of its own and clears the store; signing in as that account restores it. So the next
+// person on the device starts empty, and a mistyped email can't erase anyone's history.
+// Phase 2 keys parked data by the server's user id instead.
+
+/** Identifies an account on this device. Case and surrounding spaces in the email don't matter. */
+export function accountKey(a: { email: string; provider: Provider }): string {
+  return a.provider + ':' + a.email.trim().toLowerCase();
+}
+
+export const parkedKey = (key: string) => STORE_KEY + ':account:' + key;
+
+type Snapshot = Pick<Data, 'stage' | 'account' | 'pendingEmail' | 'settings' | 'commitments' | 'days' | 'today'>;
+
+/** The persisted slice of the store, shared by `persist` and parking so both save the same shape. */
+const snapshot = (s: Data): Snapshot => ({
+  stage: s.stage, account: s.account, pendingEmail: s.pendingEmail, settings: s.settings,
+  commitments: s.commitments, days: s.days, today: s.today,
+});
+
+/** Nothing is parked before onboarding: an unverified or half-set-up account has no data to lose. */
+const hasData = (s: Data) => s.commitments.length > 0 || Object.keys(s.days).length > 0;
+
+/** Where a restored account resumes. */
+const stageFor = (d: Data): Stage => (!d.account?.username ? 'username' : d.commitments.length ? 'ready' : 'onboarding');
+
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 function fromDraft(d: CommitmentDraft, today: DateKey, order: number): Commitment {
@@ -144,6 +179,22 @@ export const useTendo = create<TendoState>()(
             : s.commitments,
         };
       });
+      /** Saves the current account's data under its own key. Throws if the save fails, so callers stop. */
+      const park = async () => {
+        const s = get();
+        if (!s.account || !hasData(s)) return;
+        await AsyncStorage.setItem(parkedKey(accountKey(s.account)), JSON.stringify({ state: snapshot(s), version: STORE_VERSION }));
+      };
+      /**
+       * An account's parked data, upgraded to this build's shape, or null if there is none. The parked
+       * copy is kept (the next sign-out overwrites it) so a failed write of the live store can't lose it.
+       */
+      const unpark = async (key: string): Promise<Data | null> => {
+        const raw = await AsyncStorage.getItem(parkedKey(key));
+        if (!raw) return null;
+        const { state, version } = JSON.parse(raw) as { state: unknown; version?: number };
+        return mergePersisted(migrate(state, version ?? 0), initial()) as Data;
+      };
       const patchDay = (patch: Partial<DayRecord>) => set(s => ({
         days: { ...s.days, [s.today]: { ...(s.days[s.today] ?? emptyDay(s.today)), ...patch } },
       }));
@@ -172,28 +223,44 @@ export const useTendo = create<TendoState>()(
           if (due.length) set(st => ({ commitments: st.commitments.map(c => (due.includes(c) ? { ...c, lifecycle: 'active', pausedUntil: null } : c)) }));
         },
 
-        startRegistration({ name, username, email, provider, ageConfirmed }) {
+        async startRegistration({ name, username, email, provider, ageConfirmed }) {
+          await park();
+          const saved = await unpark(accountKey({ email, provider }));
+          if (saved) {
+            set({ ...saved, stage: stageFor(saved) });
+            get().rollover();
+            return 'existing';
+          }
           set({
+            ...initial(),
             stage: provider === 'email' ? 'verify' : 'username',
             pendingEmail: email,
             account: { name, username, email, provider, ageConfirmed, usernameChangedOn: null, startedOn: get().today },
           });
+          return 'new';
         },
         confirmEmail() {
           set(s => ({ stage: s.account?.username ? 'onboarding' : 'username' }));
         },
-        signedIn({ email, name, provider }) {
+        async signedIn({ email, name, provider }) {
+          const key = accountKey({ email, provider });
           const s = get();
-          // A returning user on this device keeps their data; a new device starts fresh until sync exists.
-          if (s.account && s.account.email && s.account.email === email) {
-            set({ stage: !s.account.username ? 'username' : s.commitments.length ? 'ready' : 'onboarding' });
+          if (s.account && accountKey(s.account) === key) {
+            set({ stage: stageFor(s) });
+            return;
+          }
+          // Whoever was here before (for example data left signed-out by an earlier build) is parked first.
+          await park();
+          const saved = await unpark(key);
+          if (saved) {
+            set({ ...saved, stage: stageFor(saved) });
+            get().rollover();
             return;
           }
           set({
             ...initial(),
-            today: s.today,
             stage: 'username',
-            account: { name, username: '', email, provider, ageConfirmed: false, usernameChangedOn: null, startedOn: s.today },
+            account: { name, username: '', email, provider, ageConfirmed: false, usernameChangedOn: null, startedOn: get().today },
           });
         },
         setUsername(username, ageConfirmed) {
@@ -222,11 +289,15 @@ export const useTendo = create<TendoState>()(
             };
           });
         },
-        signOut() {
-          set({ stage: 'signedOut' });
+        async signOut() {
+          await park();
+          set(initial());
         },
-        deleteAccount() {
-          set({ ...initial() });
+        async deleteAccount() {
+          const a = get().account;
+          // Remove the parked copy first: if that fails, nothing has been deleted and the user is told.
+          if (a) await AsyncStorage.removeItem(parkedKey(accountKey(a)));
+          set(initial());
         },
 
         setMood(mood) {
@@ -337,10 +408,7 @@ export const useTendo = create<TendoState>()(
         hydrationError = error;
         hydrationErrorListeners.forEach(cb => cb(error));
       },
-      partialize: s => ({
-        stage: s.stage, account: s.account, pendingEmail: s.pendingEmail, settings: s.settings,
-        commitments: s.commitments, days: s.days, today: s.today,
-      }),
+      partialize: (s: TendoState) => snapshot(s),
     },
   ),
 );
