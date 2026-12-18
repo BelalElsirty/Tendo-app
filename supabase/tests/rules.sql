@@ -3,9 +3,6 @@
 \set ON_ERROR_STOP 1
 begin;
 
-grant usage on schema public to authenticated;
-grant all on all tables in schema public to authenticated;
-
 insert into auth.users values
   ('00000000-0000-0000-0000-00000000000a'), ('00000000-0000-0000-0000-00000000000b');
 insert into profiles (id, display_name, username) values
@@ -85,6 +82,166 @@ set local request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
 do $$ begin
   assert (select count(*) from commitments) = 1, 'owner sees own commitment';
   assert (select count(*) from groups) = 3, 'member sees own groups';
+end $$;
+
+-- ── Attacks closed by 20261218000000_security_hardening.sql ─────────────────
+-- Each block tries the exploit and expects a refusal, then checks the legitimate action still works.
+-- Refusals by a column grant or by an RLS check both raise insufficient_privilege (42501).
+reset role;
+-- Refusals must come from a grant or a policy, not from something incidental like a missing schema
+-- privilege, which shares the same SQLSTATE and would let a broken test pass.
+create function pg_temp.refused(msg text) returns void language plpgsql as $$
+begin
+  if msg not like 'permission denied for table %' and msg not like 'permission denied for view %'
+     and msg not like 'new row violates row-level security policy%' then
+    raise exception 'refused for the wrong reason: %', msg;
+  end if;
+end $$;
+insert into friend_requests (id, from_id, to_id) values
+  ('30000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000a');
+insert into shared_commitments (id, group_id, name, pattern, start_date) values
+  ('40000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'Run', '{"kind":"daily"}', '2026-01-01');
+insert into shared_participants (shared_id, user_id, accepted_at) values
+  ('40000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', now());
+set local role authenticated;
+
+-- Helpers are out of the API's reach.
+do $$ begin
+  assert to_regprocedure('public.is_blocked_between(uuid,uuid)') is null, 'is_blocked_between still in public';
+  assert to_regprocedure('public.are_friends(uuid,uuid)') is null, 'are_friends still in public';
+  assert to_regprocedure('public.has_pro(uuid)') is null, 'has_pro still in public';
+end $$;
+
+-- A member can mute, but not promote themselves.
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+do $$ begin
+  begin
+    update group_members set role = 'admin' where group_id = '10000000-0000-0000-0000-000000000003' and user_id = auth.uid();
+    raise exception 'member self-promotion should be refused';
+  exception when insufficient_privilege then perform pg_temp.refused(sqlerrm);
+  end;
+  update group_members set muted = true where group_id = '10000000-0000-0000-0000-000000000003' and user_id = auth.uid();
+  assert (select muted from group_members where group_id = '10000000-0000-0000-0000-000000000003' and user_id = auth.uid()), 'mute should work';
+end $$;
+
+-- The sender can't redirect or accept their own request.
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+do $$ begin
+  begin
+    update friend_requests set to_id = '00000000-0000-0000-0000-00000000000b' where id = '30000000-0000-0000-0000-000000000001';
+    raise exception 'redirecting a request should be refused';
+  exception when insufficient_privilege then perform pg_temp.refused(sqlerrm);
+  end;
+  begin
+    update friend_requests set state = 'accepted' where id = '30000000-0000-0000-0000-000000000001';
+    raise exception 'sender accepting their own request should be refused';
+  exception when insufficient_privilege then perform pg_temp.refused(sqlerrm);
+  end;
+  begin
+    perform respond_friend_request('30000000-0000-0000-0000-000000000001', true);
+    raise exception 'sender answering their own request should be refused';
+  exception when raise_exception then
+    if sqlerrm <> 'request_not_found' then raise; end if;
+  end;
+end $$;
+-- The recipient accepts: request and friendship change together.
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+do $$ begin
+  perform respond_friend_request('30000000-0000-0000-0000-000000000001', true);
+  assert (select state from friend_requests where id = '30000000-0000-0000-0000-000000000001') = 'accepted', 'request accepted';
+  assert (select count(*) from friendships) = 1, 'friendship created on accept';
+end $$;
+
+-- Scores are the server's. Users keep mood and check-in, and can't delete days.
+do $$ begin
+  begin
+    update days set score = 100, success = true where date = '2026-10-01';
+    raise exception 'writing a score should be refused';
+  exception when insufficient_privilege then perform pg_temp.refused(sqlerrm);
+  end;
+  begin
+    insert into days (user_id, date, timezone, status, score) values (auth.uid(), '2026-11-01', 'UTC', 'scored', 100);
+    raise exception 'inserting a scored day should be refused';
+  exception when insufficient_privilege then perform pg_temp.refused(sqlerrm);
+  end;
+  begin
+    delete from days where date = '2026-10-01';
+    raise exception 'deleting a day should be refused';
+  exception when insufficient_privilege then perform pg_temp.refused(sqlerrm);
+  end;
+  update days set mood = 'Good' where date = '2026-10-01';
+  assert (select mood from days where date = '2026-10-01') = 'Good', 'mood stays editable';
+end $$;
+
+-- Recovery: only through take_recovery_day(), only for today, idempotent.
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+do $$
+declare d date;
+begin
+  begin
+    insert into days (user_id, date, timezone, recovery) values (auth.uid(), '2026-10-05', 'UTC', true);
+    raise exception 'back-dated recovery should be refused';
+  exception when insufficient_privilege then perform pg_temp.refused(sqlerrm);
+  end;
+  d := take_recovery_day();
+  assert d = (now() at time zone 'UTC')::date, 'recovery lands on the user''s Tendo day';
+  assert take_recovery_day() = d, 'asking twice is harmless';
+  assert (select recovery from days where date = d), 'recovery recorded';
+end $$;
+
+-- Shared check-ins: accepted participants who are members, within dates, not in the future.
+do $$ begin
+  begin
+    insert into shared_entries (shared_id, user_id, date, state)
+      values ('40000000-0000-0000-0000-000000000001', auth.uid(), (now() at time zone 'UTC')::date, 'done');
+    raise exception 'non-member check-in should be refused';
+  exception when insufficient_privilege then perform pg_temp.refused(sqlerrm);
+  end;
+end $$;
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+do $$ begin
+  insert into shared_entries (shared_id, user_id, date, state)
+    values ('40000000-0000-0000-0000-000000000001', auth.uid(), (now() at time zone 'UTC')::date, 'done');
+  begin
+    insert into shared_entries (shared_id, user_id, date, state)
+      values ('40000000-0000-0000-0000-000000000001', auth.uid(), (now() at time zone 'UTC')::date + 2, 'done');
+    raise exception 'future check-in should be refused';
+  exception when insufficient_privilege then perform pg_temp.refused(sqlerrm);
+  end;
+end $$;
+
+-- Nudges now work between friends, the server picks the day, and the daily limit holds.
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+do $$ begin
+  insert into nudges (sender_id, recipient_id, preset)
+    values (auth.uid(), '00000000-0000-0000-0000-00000000000a', 'Checking in.');
+  assert (select sender_day from nudges) = (now() at time zone 'UTC')::date, 'server stamps the sender''s day';
+  begin
+    insert into nudges (sender_id, recipient_id, preset)
+      values (auth.uid(), '00000000-0000-0000-0000-00000000000a', 'Checking in.');
+    raise exception 'second nudge in a day should be refused';
+  exception when unique_violation then null;
+  end;
+  begin
+    insert into nudges (sender_id, recipient_id, preset, sender_day, expires_at)
+      values (auth.uid(), '00000000-0000-0000-0000-00000000000a', 'Checking in.', '2020-01-01', now());
+    raise exception 'choosing sender_day should be refused';
+  exception when insufficient_privilege then perform pg_temp.refused(sqlerrm);
+  end;
+end $$;
+
+-- Profile cards: nothing without a session.
+set local request.jwt.claim.sub = '';
+do $$ begin
+  assert (select count(*) from profile_cards) = 0, 'profile cards leak without a session';
+end $$;
+set local role anon;
+do $$ begin
+  begin
+    perform 1 from profile_cards;
+    raise exception 'anon should not read profile cards';
+  exception when insufficient_privilege then perform pg_temp.refused(sqlerrm);
+  end;
 end $$;
 
 rollback;
