@@ -10,6 +10,7 @@ import type {
 } from '../domain/types';
 import type { Provider } from '../services/auth';
 import { reportError } from '../services/crash';
+import { newId } from '../services/ids';
 import type { ThemeName } from '../theme/tokens';
 import { mergePersisted, migrate, STORE_VERSION } from './migrations';
 
@@ -150,7 +151,6 @@ const hasData = (s: Data) => s.commitments.length > 0 || Object.keys(s.days).len
 /** Where a restored account resumes. */
 const stageFor = (d: Data): Stage => (!d.account?.username ? 'username' : d.commitments.length ? 'ready' : 'onboarding');
 
-const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 function fromDraft(d: CommitmentDraft, today: DateKey, order: number): Commitment {
   return {
