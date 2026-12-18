@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { closeDays } from '../domain/close';
+import { closeDays, rewindDays } from '../domain/close';
 import { addDays, dayEndOffset, tendoDate, toKey } from '../domain/dates';
 import { emptyDay, entryOf } from '../domain/score';
 import { currentSchedule, isWeekly } from '../domain/schedule';
@@ -71,6 +71,11 @@ interface Data {
   commitments: Commitment[];
   days: Record<DateKey, DayRecord>;
   today: DateKey;
+  /**
+   * The last time the Tendo day moved forward: the day it left and the moment it happened. If the
+   * clock later reads earlier than that moment, the move was a clock error and is undone.
+   */
+  lastAdvance: { from: DateKey; at: number } | null;
 }
 
 interface Actions {
@@ -121,7 +126,7 @@ export const DEFAULT_SETTINGS: Settings = {
 
 const initial = (): Data => ({
   stage: 'signedOut', account: null, pendingEmail: '', settings: DEFAULT_SETTINGS,
-  commitments: [], days: {}, today: toKey(new Date()),
+  commitments: [], days: {}, today: toKey(new Date()), lastAdvance: null,
 });
 
 // ── One store, many accounts ─────────────────────────────────────────────────
@@ -137,12 +142,12 @@ export function accountKey(a: { email: string; provider: Provider }): string {
 
 export const parkedKey = (key: string) => STORE_KEY + ':account:' + key;
 
-type Snapshot = Pick<Data, 'stage' | 'account' | 'pendingEmail' | 'settings' | 'commitments' | 'days' | 'today'>;
+type Snapshot = Pick<Data, 'stage' | 'account' | 'pendingEmail' | 'settings' | 'commitments' | 'days' | 'today' | 'lastAdvance'>;
 
 /** The persisted slice of the store, shared by `persist` and parking so both save the same shape. */
 const snapshot = (s: Data): Snapshot => ({
   stage: s.stage, account: s.account, pendingEmail: s.pendingEmail, settings: s.settings,
-  commitments: s.commitments, days: s.days, today: s.today,
+  commitments: s.commitments, days: s.days, today: s.today, lastAdvance: s.lastAdvance,
 });
 
 /** Nothing is parked before onboarding: an unverified or half-set-up account has no data to lose. */
@@ -212,12 +217,27 @@ export const useTendo = create<TendoState>()(
             if (today !== s.today) set({ today });
             return;
           }
-          // Days only ever move forward; a clock or timezone change never reopens a closed day.
+          // A real absence never makes the clock read earlier than it did; a corrected clock does.
+          // Travel changes the wall clock, not the instant, so it never triggers this.
+          const adv = s.lastAdvance;
+          if (adv && now.getTime() < adv.at && today < s.today) {
+            const back = today > adv.from ? today : adv.from;
+            const res = rewindDays(s.commitments, s.days, s.today, back);
+            set({ today: back, commitments: res.commitments, days: res.days, lastAdvance: null });
+            reportError(new Error('Clock moved back; undid a day advance'), { stage: 'clock-rewind' });
+            return;
+          }
+          // Otherwise days only move forward: a timezone change never reopens a closed day.
           const effective = today > s.today ? today : s.today;
           const res = closeDays({
             commitments: s.commitments, days: s.days, since: s.account.startedOn, today: effective, threshold: s.settings.threshold,
           });
-          if (res.closed.length || effective !== s.today) set({ today: effective, commitments: res.commitments, days: res.days });
+          if (res.closed.length || effective !== s.today) {
+            set({
+              today: effective, commitments: res.commitments, days: res.days,
+              lastAdvance: effective !== s.today ? { from: s.today, at: now.getTime() } : s.lastAdvance,
+            });
+          }
           // Paused-until dates reactivate on their morning.
           const due = get().commitments.filter(c => c.lifecycle === 'paused' && c.pausedUntil && c.pausedUntil <= effective);
           if (due.length) set(st => ({ commitments: st.commitments.map(c => (due.includes(c) ? { ...c, lifecycle: 'active', pausedUntil: null } : c)) }));
