@@ -3,12 +3,15 @@
 \set ON_ERROR_STOP 1
 begin;
 
-insert into auth.users values
-  ('00000000-0000-0000-0000-00000000000a'), ('00000000-0000-0000-0000-00000000000b');
-insert into profiles (id, display_name, username) values
-  ('00000000-0000-0000-0000-00000000000a', 'Ari', 'ari'),
-  ('00000000-0000-0000-0000-00000000000b', 'Bo', 'bo_k');
-insert into privacy_settings (user_id) values ('00000000-0000-0000-0000-00000000000a'), ('00000000-0000-0000-0000-00000000000b');
+-- Signing up creates the profile, privacy settings and notification preferences (on_signup trigger).
+insert into auth.users (id, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-00000000000a', '{"name": "Ari"}'), ('00000000-0000-0000-0000-00000000000b', '{"name": "Bo"}');
+update profiles set username = 'ari' where id = '00000000-0000-0000-0000-00000000000a';
+update profiles set username = 'bo_k' where id = '00000000-0000-0000-0000-00000000000b';
+do $$ begin
+  assert (select count(*) from profiles) = 2 and (select count(*) from notification_prefs) = 2, 'signup rows';
+  assert (select display_name from profiles where id = '00000000-0000-0000-0000-00000000000a') = 'Ari', 'name from signup';
+end $$;
 
 -- Privacy-first defaults (PRD §24).
 do $$ begin
@@ -242,6 +245,60 @@ do $$ begin
     raise exception 'anon should not read profile cards';
   exception when insufficient_privilege then perform pg_temp.refused(sqlerrm);
   end;
+end $$;
+
+-- ── Accounts (20261218000100_accounts.sql) ──────────────────────────────────
+reset role;
+set local role authenticated;
+
+-- Profile bookkeeping is server-only: rewinding the rename date would skip the cooldown.
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+do $$ begin
+  begin
+    update profiles set username_changed_at = '1970-01-01' where id = auth.uid();
+    raise exception 'rewinding the rename date should be refused';
+  exception when insufficient_privilege then perform pg_temp.refused(sqlerrm);
+  end;
+  update profiles set tone = 'Gentle' where id = auth.uid();
+  assert (select tone from profiles where id = auth.uid()) = 'Gentle', 'settings stay editable';
+end $$;
+
+-- References can't reach into someone else's commitments.
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+do $$ begin
+  insert into days (user_id, date, timezone) values (auth.uid(), '2026-11-02', 'UTC');
+  begin
+    insert into day_entries (user_id, date, commitment_id) values (auth.uid(), '2026-11-02', '20000000-0000-0000-0000-000000000001');
+    raise exception 'entry on another user''s commitment should be refused';
+  exception when foreign_key_violation then null;
+  end;
+  begin
+    update days set priority_id = '20000000-0000-0000-0000-000000000001' where date = '2026-11-02';
+    raise exception 'priority on another user''s commitment should be refused';
+  exception when foreign_key_violation then null;
+  end;
+end $$;
+
+-- Deleting an account: hidden at once, purged after 7 days, kept in group history as a tombstone.
+do $$ begin
+  perform request_account_deletion();
+end $$;
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+do $$ begin
+  assert not exists (select 1 from profile_cards where username = 'bo_k'), 'deactivated user hidden at once';
+end $$;
+reset role;
+do $$ begin
+  assert private.purge_due_accounts() = 0, 'nothing purged before 7 days';
+  update profiles set deactivated_at = now() - interval '8 days' where id = '00000000-0000-0000-0000-00000000000b';
+  assert private.purge_due_accounts() = 1, 'purged after 7 days';
+  assert private.purge_due_accounts() = 0, 'purged once';
+  assert (select display_name = 'Former member' and username is null and purged_at is not null
+          from profiles where id = '00000000-0000-0000-0000-00000000000b'), 'tombstone';
+  assert not exists (select 1 from days where user_id = '00000000-0000-0000-0000-00000000000b'), 'personal data purged';
+  assert not exists (select 1 from friendships), 'friendships purged';
+  delete from auth.users where id = '00000000-0000-0000-0000-00000000000b';
+  assert exists (select 1 from profiles where id = '00000000-0000-0000-0000-00000000000b'), 'tombstone outlives the login';
 end $$;
 
 rollback;

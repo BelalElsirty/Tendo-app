@@ -44,8 +44,8 @@ The domain layer is deliberately framework-free so the same functions can run in
 
 ## Key rules as implemented
 
-- **Tendo day.** `tendoDate(now, offset)` shifts the clock by the user's day end (11 PM = −60 min, 3 AM = +180 min). Days only move forward on a device; a timezone change never reopens a closed day (PRD §32).
-- **Closing.** `closeDays` runs on launch, every minute and on foreground. It closes every unclosed day before today, oldest first, materialising days the app never opened so misses are recorded honestly. Each close freezes a `DaySummary` snapshot (names, points, credit) — history never rewrites when a schedule changes.
+- **Tendo day.** `tendoDate(now, offset, timeZone?)` subtracts the user's day end from the wall clock (11 PM = −60 min, 3 AM = +180 min); the server passes the user's IANA timezone, the device passes none. DateKey arithmetic runs on UTC calendar values, so results never depend on the host's timezone (CI runs the tests under five). Days only move forward; a timezone change never reopens a closed day (PRD §32). If the clock later reads *earlier* than the moment of the last advance, that advance was a clock error and `rewindDays` undoes it.
+- **Closing.** `closeDays` runs on launch, every minute and on foreground. It closes every unclosed day before today, oldest first, materialising days the app never opened so misses are recorded honestly. Each close freezes a `DaySummary` snapshot (names, points, credit, what was on the board, the threshold) — history never rewrites when a schedule changes. Streaks and the 14-day grid read these snapshots for closed days, so pausing or editing a commitment never rewrites its past.
 - **Weights.** After each close: `1 + miss rate` over the last 30 days, rounded to 0.1, capped at ×2.0, only once a commitment has 5 scored occurrences.
 - **Score.** `round(Σ points × credit / Σ points × 100)`. Skipped, optional and weekly-target items are out of the denominator. Nothing due → `—`, never 100%. The breakdown shows partial points to one decimal, so the total always reconciles with the headline.
 - **Schedules.** Versioned: an edit appends a version effective today; past days resolve the version that applied then.
@@ -56,7 +56,8 @@ The domain layer is deliberately framework-free so the same functions can run in
 ## Persistence and failure handling
 
 - **Saved-state versions.** The persisted store carries `STORE_VERSION` (`src/state/migrations.ts`). Changing its shape means bumping the version and adding a step that upgrades the previous version's data, with a test that feeds an old snapshot through it. Settings merge key by key, so a new setting gets its default with no migration.
-- **Failed migration.** The original data is copied to `tendo-v1.backup-v<N>`, the error is reported, and the app shows the error screen rather than starting fresh, which would save an empty state over the user's data.
+- **Failed migration.** The original data is copied to `tendo-v1.backup-v<N>`, the error is reported, and the app shows the error screen rather than starting fresh, which would save an empty state over the user's data. The screen offers "Start fresh" (confirmed twice), which waits for the backup write before clearing anything.
+- **IDs.** Commitment ids are UUID v4 (`expo-crypto`), the database's key type; store version 2 converted older ids.
 - **Error boundary.** The root layout exports `ErrorBoundary` (`src/ui/ErrorScreen.tsx`): a self-contained screen with Try again that doesn't depend on fonts or the UI kit.
 - **Crash reporting.** Sentry via `src/services/crash.ts`, on only when `EXPO_PUBLIC_SENTRY_DSN` is set. No PII, no session replay, no console breadcrumbs. Source maps upload during EAS builds when `SENTRY_ORG`, `SENTRY_PROJECT` and `SENTRY_AUTH_TOKEN` are set in EAS. In Expo Go only JavaScript errors are captured.
 
@@ -76,5 +77,6 @@ The domain layer is deliberately framework-free so the same functions can run in
 - One device, several accounts: the persisted store holds only the signed-in account. Sign-out parks its data under `tendo-v1:account:<provider:email>` and clears the store; signing in as that account restores it (`src/state/store.ts`). Phase 2 keys this by user id.
 - Group visibility is a function of membership plus the member's privacy settings; group scores read only shared-commitment tables.
 - Blocking is enforced in RLS (`not exists blocks …`), so a blocked user cannot see, add, invite or nudge.
-- Account deletion: an Edge Function deactivates immediately, purges primary rows within 7 days, anonymises shared-group history to "Former member".
-- The Phase 1 `localAuth` service is a device-only stand-in that never stores passwords; it must be replaced before any public build.
+- Account deletion: `request_account_deletion()` deactivates immediately (hidden, out of groups); `private.purge_due_accounts()`, run by a scheduled Edge Function, purges personal rows after 7 days and scrubs the profile to a "Former member" tombstone that group history keeps pointing at; the function then deletes the auth user. Profiles no longer cascade from `auth.users`.
+- Signup creates the profile, privacy settings and notification preferences (`private.on_signup`). References to commitments are keyed on `(id, user_id)`, so they can't point at someone else's.
+- The Phase 1 `localAuth` stand-in only runs in development or builds with `EXPO_PUBLIC_LOCAL_AUTH=1` (the `development` and `preview` EAS profiles); a production build fails closed.

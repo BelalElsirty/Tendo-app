@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { isValidEmail, localAuth } from '../services/auth';
+import { AuthUnavailableError, isValidEmail, localAuth } from '../services/auth';
 import { useTendo } from '../state/store';
 import { usePalette } from '../theme/useTheme';
 import { BackLink, Body, Box, Button, Display, Divider, Field, Screen, T, TextLink } from '../ui/kit';
@@ -26,8 +26,8 @@ export default function Login() {
     try {
       await signedIn({ ...(await localAuth.signIn(email.trim(), pw)), staySignedIn: remember });
       router.replace('/');
-    } catch {
-      setErr(SWITCH_FAILED);
+    } catch (e) {
+      setErr(e instanceof AuthUnavailableError ? e.message : SWITCH_FAILED);
     } finally {
       setBusy(false);
     }
@@ -37,8 +37,8 @@ export default function Login() {
     try {
       await signedIn({ ...(await localAuth.signInWithProvider(provider)), staySignedIn: remember });
       router.replace('/');
-    } catch {
-      setErr(SWITCH_FAILED);
+    } catch (e) {
+      setErr(e instanceof AuthUnavailableError ? e.message : SWITCH_FAILED);
     }
   }
 

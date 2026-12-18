@@ -19,6 +19,24 @@ const STORE_KEY = 'tendo-v1';
 // A failed hydration never finishes, so the root layout listens for it instead of waiting forever.
 let hydrationError: unknown = null;
 const hydrationErrorListeners = new Set<(e: unknown) => void>();
+/** Saved data that couldn't be upgraded, kept so the user can start fresh without losing it. */
+let failedLoad: { from: number; persisted: unknown } | null = null;
+
+export const hasFailedLoad = () => failedLoad !== null;
+
+/**
+ * The way out when saved data can't be loaded. The original is written to its backup key, and this
+ * waits for that write, before the store is cleared and reloaded. A fixed build can restore it later.
+ */
+export async function startFreshAfterFailedLoad(): Promise<void> {
+  if (!failedLoad) return;
+  await AsyncStorage.setItem(`${STORE_KEY}.backup-v${failedLoad.from}`, JSON.stringify(failedLoad.persisted));
+  await AsyncStorage.removeItem(STORE_KEY);
+  failedLoad = null;
+  hydrationError = null;
+  await useTendo.persist.rehydrate();
+}
+
 export function onHydrationError(cb: (e: unknown) => void): () => void {
   if (hydrationError) cb(hydrationError);
   hydrationErrorListeners.add(cb);
@@ -428,6 +446,7 @@ export const useTendo = create<TendoState>()(
         try {
           return migrate(persisted, from) as unknown as TendoState;
         } catch (e) {
+          failedLoad = { from, persisted };
           // Keep the original so a fixed build can recover it, rather than letting the fresh state overwrite it.
           void AsyncStorage.setItem(`${STORE_KEY}.backup-v${from}`, JSON.stringify(persisted)).catch(() => {});
           reportError(e, { stage: 'store-migrate', from: String(from) });

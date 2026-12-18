@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { isValidEmail, localAuth, passwordScore, usernameState, USERNAME_HINT } from '../services/auth';
+import { AuthUnavailableError, isValidEmail, localAuth, passwordScore, usernameState, USERNAME_HINT } from '../services/auth';
 import { useTendo } from '../state/store';
 import { usePalette } from '../theme/useTheme';
 import { BackLink, Body, Box, Button, Display, Divider, Field, Muted, Screen, T, TextLink } from '../ui/kit';
@@ -36,8 +36,8 @@ export default function Register() {
       const res = await startRegistration({ name: name.trim(), username: user.trim(), email: email.trim(), provider: 'email', ageConfirmed: true });
       if (res === 'existing') toast('This device already has that account. Welcome back.');
       router.replace('/');
-    } catch {
-      setErr('Couldn’t set up the account on this device. Nothing was removed. Try again.');
+    } catch (e) {
+      setErr(e instanceof AuthUnavailableError ? e.message : 'Couldn’t set up the account on this device. Nothing was removed. Try again.');
     } finally {
       setBusy(false);
     }
@@ -49,8 +49,8 @@ export default function Register() {
       const res = await startRegistration({ name: name.trim() || u.name, username: '', email: u.email, provider, ageConfirmed: false });
       if (res === 'existing') toast('This device already has that account. Welcome back.');
       router.replace('/');
-    } catch {
-      setErr('Couldn’t set up the account on this device. Nothing was removed. Try again.');
+    } catch (e) {
+      setErr(e instanceof AuthUnavailableError ? e.message : 'Couldn’t set up the account on this device. Nothing was removed. Try again.');
     }
   }
 
