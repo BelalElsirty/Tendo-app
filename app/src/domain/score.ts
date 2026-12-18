@@ -46,6 +46,8 @@ export interface ScoredItem {
 }
 
 export interface DayScore {
+  /** Everything on the board that day, scored or not. */
+  planned: Commitment[];
   items: ScoredItem[];
   skipped: Commitment[];
   earned: number;
@@ -67,7 +69,8 @@ export function plannedOn(commitments: Commitment[], date: DateKey): Commitment[
 export function scoreDay(commitments: Commitment[], day: DayRecord | undefined, date: DateKey): DayScore {
   const items: ScoredItem[] = [];
   const skipped: Commitment[] = [];
-  for (const c of plannedOn(commitments, date)) {
+  const planned = plannedOn(commitments, date);
+  for (const c of planned) {
     if (isWeekly(c, date)) continue;
     const entry = entryOf(day, c.id);
     if (entry.state === 'skipped') { skipped.push(c); continue; }
@@ -79,7 +82,7 @@ export function scoreDay(commitments: Commitment[], day: DayRecord | undefined, 
   const possible = items.reduce((a, i) => a + i.points, 0);
   const earned = items.reduce((a, i) => a + i.earned, 0);
   return {
-    items, skipped, earned, possible,
+    planned, items, skipped, earned, possible,
     score: possible ? Math.round((earned / possible) * 100) : null,
   };
 }
@@ -103,6 +106,7 @@ export function summarize(ds: DayScore, recovery: boolean, threshold: number): D
   return {
     status, score, earned: ds.earned, possible: ds.possible, items,
     skippedIds: ds.skipped.map(c => c.id),
+    planned: ds.planned.map(c => c.id),
     success: score === null ? null : score >= threshold,
   };
 }

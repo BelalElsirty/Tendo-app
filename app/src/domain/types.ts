@@ -92,6 +92,11 @@ export interface DaySummary {
   possible: number;
   items: ClosedItem[];
   skippedIds: string[];
+  /**
+   * Everything that was on the board that day (weekly, optional and skipped included). A commitment
+   * missing from it was paused, archived or not scheduled. Absent on days closed by earlier builds.
+   */
+  planned?: string[];
   /** Whether the day met the success threshold in force when it closed. */
   success: boolean | null;
 }
