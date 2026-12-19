@@ -80,7 +80,7 @@ export function CommitmentSheets({ ctl }: { ctl: Controller }) {
     c.lifecycle === 'archived'
       ? { key: 'restore', label: 'Restore', note: 'Put it back in rotation', onPress: () => { st.restore(c.id); close(); toast(c.name + ' restored.'); } }
       : { key: 'archive', label: 'Archive', note: 'Out of planning, still in your history', onPress: () => { st.archive(c.id); close(); toast(c.name + ' archived. History kept.'); } },
-    { key: 'edit', label: 'Edit', note: c.firstRecordOn ? 'Name, category, schedule and time of day. Tracking type stays.' : 'Name, type, category, schedule and time of day', onPress: () => { close(); router.push({ pathname: '/create', params: { edit: c.id } }); } },
+    { key: 'edit', label: 'Edit', note: c.firstRecordOn ? 'Name, target, category, schedule and time of day. Tracking type stays.' : 'Name, type, target, category, schedule and time of day', onPress: () => { close(); router.push({ pathname: '/create', params: { edit: c.id } }); } },
     { key: 'delete', label: 'Delete', note: 'Asks first. Archive keeps the history.', danger: true, onPress: () => go('delete') },
   ].filter(Boolean) as { key: string; label: string; note: string; danger?: boolean; onPress: () => void }[];
 

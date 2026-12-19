@@ -21,7 +21,7 @@ export default function Verify() {
     router.replace('/');
   }
 
-  const changeEmail = () => { signOut(); router.replace('/register'); };
+  const changeEmail = async () => { await signOut(); router.replace('/register'); };
 
   return (
     <Screen gutter={24}>

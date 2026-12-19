@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mergePersisted, migrate, STORE_VERSION, steps, type MigrationStep } from '../migrations';
+import { mergePersisted, migrate, STORE_VERSION, steps, upgradeIdsToUuid, type MigrationStep } from '../migrations';
 
 describe('store migrations', () => {
   it('has a step for every version after the first', () => {
@@ -45,5 +45,47 @@ describe('merging saved data into fresh state', () => {
 
   it('keeps fresh state when nothing was saved', () => {
     expect(mergePersisted(undefined, current)).toEqual(current);
+  });
+});
+
+describe('v2: commitment ids become UUIDs', () => {
+  // A version-1 snapshot as earlier builds saved it.
+  const v1 = {
+    stage: 'ready',
+    commitments: [{ id: 'lz3k9a8f2x', name: 'Journal' }, { id: 'lz3k9b01qq', name: 'Run' }],
+    days: {
+      '2026-12-17': {
+        entries: { lz3k9a8f2x: { state: 'done' }, lz3k9b01qq: { state: 'skipped' } },
+        priorityId: 'lz3k9a8f2x',
+        summary: { items: [{ id: 'lz3k9a8f2x', outcome: 'completed' }], skippedIds: ['lz3k9b01qq'] },
+      },
+      '2026-12-18': { entries: {}, priorityId: null, summary: null },
+    },
+  };
+  let n = 0;
+  const makeId = () => '00000000-0000-4000-8000-' + String(++n).padStart(12, '0');
+
+  it('moves every reference with its commitment', () => {
+    n = 0;
+    const out = upgradeIdsToUuid(v1, makeId) as typeof v1;
+    const [journal, run] = out.commitments.map(c => c.id);
+    expect(journal).toBe('00000000-0000-4000-8000-000000000001');
+    const day = out.days['2026-12-17'];
+    expect(Object.keys(day.entries)).toEqual([journal, run]);
+    expect(day.priorityId).toBe(journal);
+    expect(day.summary!.items[0].id).toBe(journal);
+    expect(day.summary!.skippedIds).toEqual([run]);
+    expect(out.days['2026-12-18'].priorityId).toBeNull();
+  });
+
+  it('is safe to run twice', () => {
+    n = 0;
+    const once = upgradeIdsToUuid(v1, makeId);
+    expect(upgradeIdsToUuid(once, makeId)).toEqual(once);
+  });
+
+  it('runs as part of migrate from version 1', () => {
+    const out = migrate(v1, 1) as typeof v1;
+    expect(out.commitments[0].id).toMatch(/^[0-9a-f-]{36}$/);
   });
 });

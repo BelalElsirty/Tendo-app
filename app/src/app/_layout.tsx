@@ -51,6 +51,8 @@ function RootLayout() {
   const stage = useTendo(s => s.stage);
   const p = usePalette();
   useDayKeeper(hydrated);
+  // Once per launch: honour "Stay signed in" being off. If parking the data fails, stay signed in.
+  useEffect(() => { if (hydrated) useTendo.getState().onLaunch().catch(() => {}); }, [hydrated]);
 
   if (!fontsLoaded || !hydrated) return <View style={{ flex: 1, backgroundColor: p.bg }} />;
 

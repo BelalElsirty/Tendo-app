@@ -2,9 +2,10 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
+import { isValidCustomDayEnd } from '../domain/dates';
 import { INTENT_CHIPS, STARTERS } from '../domain/library';
 import { DAY_ENDS, THRESHOLDS, type DayEnd, type Threshold } from '../domain/types';
-import { requestNotificationPermission } from '../services/notifications';
+import { REMINDERS_AVAILABLE, requestNotificationPermission } from '../services/notifications';
 import { useTendo, type CommitmentDraft } from '../state/store';
 import { usePalette } from '../theme/useTheme';
 import { Body, Box, Button, Check, Chip, ChipRow, Display, Eyebrow, Field, Muted, Screen, Spacer, T } from '../ui/kit';
@@ -33,15 +34,16 @@ export default function Onboarding() {
   const [askNotif, setAskNotif] = useState(false);
 
   const nPicked = STARTERS.filter(s => picked[s.key]).length;
-  const customValid = /^([01]\d|2[0-3]):[0-5]\d$/.test(custom);
+  const customValid = isValidCustomDayEnd(custom);
 
-  function finish(granted: boolean) {
+  /** `granted` is null when Tendo didn't ask (reminders not available yet). */
+  function finish(granted: boolean | null) {
     const drafts: CommitmentDraft[] = STARTERS.filter(s => picked[s.key]).map(s => ({
       name: s.name, category: s.category, track: 'simple', target: null, unit: null, pattern: s.pattern,
       startDate: '', endDate: null, timeOfDay: s.timeOfDay, why: '',
     }));
     completeOnboarding({ commitments: drafts, dayEnd, dayEndCustom: custom, threshold });
-    updateSettings({ notificationsAsked: true, notificationsGranted: granted });
+    if (granted !== null) updateSettings({ notificationsAsked: true, notificationsGranted: granted });
     setAskNotif(false);
     router.replace('/checkin');
   }
@@ -117,7 +119,7 @@ export default function Onboarding() {
             <>
               <Field value={custom} onChangeText={t => setCustom(t.replace(/[^\d:]/g, '').slice(0, 5))} placeholder="00:30" accessibilityLabel="Custom day end time, 24-hour"
                 keyboardType="numbers-and-punctuation" error={!customValid} style={{ marginTop: 10 }} />
-              <Muted style={{ marginTop: 6 }}>24-hour time. Before noon counts as after midnight.</Muted>
+              <Muted style={{ marginTop: 6 }}>24-hour time between 21:00 and 05:59. Before 06:00 counts as after midnight.</Muted>
             </>
           ) : null}
           <Eyebrow style={{ marginTop: 22, marginBottom: 10 }}>A successful day is</Eyebrow>
@@ -126,7 +128,7 @@ export default function Onboarding() {
           </ChipRow>
           <Muted style={{ marginTop: 8 }}>Days at or above this keep your streak going.</Muted>
           <Spacer flex h={24} />
-          <Button label="Start day 1" disabled={dayEnd === 'Custom' && !customValid} onPress={() => setAskNotif(true)} />
+          <Button label="Start day 1" disabled={dayEnd === 'Custom' && !customValid} onPress={() => (REMINDERS_AVAILABLE ? setAskNotif(true) : finish(null))} />
           <Muted style={{ textAlign: 'center', marginTop: 14 }}>Your score starts once you have five days behind you.</Muted>
         </Animated.View>
       )}

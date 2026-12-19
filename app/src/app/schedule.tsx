@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { longLabel } from '../domain/dates';
 import { TIME_LABELS } from '../domain/library';
@@ -33,6 +34,8 @@ export default function Schedule() {
   const d = useDraft();
   const today = useTendo(s => s.today);
   const pat = d.pattern;
+  // What the schedule was when this screen opened, so leaving with an unfinished edit can put it back.
+  const [opened] = useState(() => ({ pattern: d.pattern, cadence: d.cadence }));
   const valid = pat.kind !== 'days' || pat.days.length > 0;
   const startLabel = d.startDate === today ? 'today' : longLabel(d.startDate);
 
@@ -48,9 +51,15 @@ export default function Schedule() {
     router.back();
   }
 
+  /** Back keeps a valid edit; an invalid one (no days picked) goes back to how it was. */
+  function leave() {
+    if (valid) save();
+    else { d.set(opened); router.back(); }
+  }
+
   return (
     <Screen>
-      <BackLink label="Back" onPress={save} />
+      <BackLink label="Back" onPress={leave} />
       <Display size={30} style={{ marginTop: 16 }}>Custom schedule</Display>
       <Body size={13.5} style={{ marginTop: 8 }}>Everything advanced lives here, so the main screen stays short.</Body>
 

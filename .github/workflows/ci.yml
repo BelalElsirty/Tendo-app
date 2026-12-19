@@ -26,6 +26,8 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      # Date logic must not depend on the machine's timezone: phones and the server must agree.
+      - run: npm run test:tz
       - name: Expo config and dependency check
         run: npx expo-doctor
       # Catches Metro / import errors that typecheck and unit tests can't see.

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { adaptiveWeight, closeDays } from '../close';
 import { addDays, dayEndOffset, tendoDate, weekday, weekStart } from '../dates';
 import { isDueOn, patternLabel, scheduleSummary } from '../schedule';
-import { creditFor, formatPoints, scoreDay, summarize, weeklyCount } from '../score';
-import { commitmentStreak, personalStreak } from '../streaks';
+import { creditFor, formatPoints, scoreDay, summarize, summaryWithout, weeklyCount } from '../score';
+import { bestCommitmentStreak, commitmentStreak, personalStreak, recentDots } from '../streaks';
 import { coachLine, leanFor } from '../tone';
 import type { DayRecord } from '../types';
 import { commitment, day } from './helpers';
@@ -187,6 +187,64 @@ describe('streaks', () => {
       '2026-09-21': mk('2026-09-21', 'scored', 90),
     };
     expect(personalStreak(days, '2026-09-22')).toEqual({ current: 2, best: 2 });
+  });
+});
+
+describe('pausing keeps a streak', () => {
+  // Ten days kept, paused for five, resumed and kept today. The pause holds the streak.
+  function history() {
+    const c = commitment({ createdOn: '2026-09-01' });
+    const raw: Record<string, DayRecord> = {};
+    for (let i = 1; i <= 10; i++) {
+      const d = '2026-09-' + String(i).padStart(2, '0');
+      raw[d] = day(d, { [c.id]: { state: 'done' } });
+    }
+    let res = closeDays({ commitments: [c], days: raw, since: '2026-09-01', today: '2026-09-11', threshold: 80 });
+    const paused = { ...res.commitments[0], lifecycle: 'paused' as const, pausedUntil: null };
+    res = closeDays({ commitments: [paused], days: res.days, since: '2026-09-01', today: '2026-09-16', threshold: 80 });
+    return { c, paused, days: res.days };
+  }
+
+  it('holds while paused and continues after resuming', () => {
+    const { paused, days } = history();
+    expect(commitmentStreak(paused, days, '2026-09-15')).toBe(10);
+    const resumed = { ...paused, lifecycle: 'active' as const };
+    const withToday = { ...days, '2026-09-16': day('2026-09-16', { [paused.id]: { state: 'done' } }) };
+    expect(commitmentStreak(resumed, withToday, '2026-09-16')).toBe(11);
+    expect(bestCommitmentStreak(resumed, withToday, '2026-09-16')).toBe(11);
+  });
+
+  it('shows paused days as off, not missed, in the 14-day grid', () => {
+    const { paused, days } = history();
+    const resumed = { ...paused, lifecycle: 'active' as const };
+    const states = recentDots(resumed, days, '2026-09-16').map(d => d.state);
+    expect(states.filter(s => s === 'missed')).toEqual([]);
+    expect(states.filter(s => s === 'off')).toHaveLength(5);
+  });
+
+  it('holds a weekly target through a paused week', () => {
+    const c = commitment({ createdOn: '2026-09-07', pattern: { kind: 'perWeek', times: 1 } });
+    // Week of 7 Sep: done once. Week of 14 Sep: paused. Week of 21 Sep: done once.
+    let res = closeDays({ commitments: [c], days: { '2026-09-08': day('2026-09-08', { [c.id]: { state: 'done' } }) }, since: '2026-09-07', today: '2026-09-14', threshold: 80 });
+    const paused = { ...res.commitments[0], lifecycle: 'paused' as const };
+    res = closeDays({ commitments: [paused], days: res.days, since: '2026-09-07', today: '2026-09-21', threshold: 80 });
+    const resumed = { ...paused, lifecycle: 'active' as const };
+    const days = { ...res.days, '2026-09-22': day('2026-09-22', { [c.id]: { state: 'done' } }) };
+    expect(commitmentStreak(resumed, days, '2026-09-22')).toBe(2);
+  });
+});
+
+describe('permanent delete', () => {
+  it('recomputes a closed day so the score still reconciles', () => {
+    const a = commitment(), b = commitment();
+    const { days } = closeDays({
+      commitments: [a, b], days: { '2026-09-01': day('2026-09-01', { [a.id]: { state: 'done' } }) },
+      since: '2026-09-01', today: '2026-09-02', threshold: 80,
+    });
+    expect(days['2026-09-01'].summary).toMatchObject({ score: 50, success: false });
+    const after = summaryWithout(days['2026-09-01'].summary!, b.id, 70);
+    expect(after).toMatchObject({ score: 100, possible: 10, earned: 10, success: true, threshold: 80 });
+    expect(summaryWithout(after, a.id, 70)).toMatchObject({ status: 'empty', score: null, success: null });
   });
 });
 

@@ -129,7 +129,10 @@ export function CommitmentRow({ item, priority, onComplete, onOpen, onActions, o
           </View>
         </View>
         <View style={{ alignItems: 'flex-end', flexShrink: 0 }}>
-          {measured ? (
+          {measured && skipped ? (
+            // Logging would quietly undo the skip; "Undo skip" in the actions sheet does it on purpose.
+            <T w={600} size={13} color={p.muted} style={{ fontVariant: ['tabular-nums'] }}>{measured}</T>
+          ) : measured ? (
             <Pressable onPress={onLog} hitSlop={8} accessibilityRole="button" accessibilityLabel={'Log progress for ' + c.name}>
               <T w={600} size={13} color={p.olive} style={{ fontVariant: ['tabular-nums'] }}>{measured}</T>
             </Pressable>
