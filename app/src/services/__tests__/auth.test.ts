@@ -20,6 +20,9 @@ describe('local stand-in auth', () => {
     await expect(localAuth.register({ name: 'A', email: 'a@x.io', password: 'password1' })).rejects.toBeInstanceOf(AuthUnavailableError);
     await expect(localAuth.verifyEmail('a@x.io', '123456')).rejects.toBeInstanceOf(AuthUnavailableError);
     await expect(localAuth.signInWithProvider('apple')).rejects.toBeInstanceOf(AuthUnavailableError);
+    // These send email in a real build: claiming success here would leave people waiting for nothing.
+    await expect(localAuth.sendPasswordReset('a@x.io')).rejects.toBeInstanceOf(AuthUnavailableError);
+    await expect(localAuth.resendCode('a@x.io')).rejects.toBeInstanceOf(AuthUnavailableError);
   });
 
   it('runs in development and in builds that opt in', async () => {

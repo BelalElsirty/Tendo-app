@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
+import { parseAmount } from '../domain/amount';
 import { addDays, shortLabel } from '../domain/dates';
 import { creditFor, entryOf, formatPoints, plannedOn, weeklyCount } from '../domain/score';
 import { currentSchedule, isWeekly, patternLabel, weeklyTarget } from '../domain/schedule';
@@ -92,6 +93,7 @@ export function CommitmentSheets({ ctl }: { ctl: Controller }) {
   const steps = isDuration ? [15, 30, 60] : quickSteps(tgt);
   const wkCount = weekly ? weeklyCount(c, st.days, today) : 0;
   const wkTarget = weekly ? weeklyTarget(c, today) : 0;
+  const manualValue = parseAmount(manual);
   const tomorrow = addDays(today, 1);
 
   return (
@@ -169,11 +171,11 @@ export function CommitmentSheets({ ctl }: { ctl: Controller }) {
             </View>
             <View style={{ flexDirection: 'row', gap: 9, marginTop: 12, alignItems: 'center' }}>
               <View style={{ flex: 1 }}>
-                <Field value={manual} onChangeText={t => setManual(t.replace(/[^\d.]/g, ''))} placeholder={'Set exact ' + (isDuration ? 'minutes' : unit || 'amount')}
+                <Field value={manual} onChangeText={t => setManual(t.replace(/[^\d.,]/g, ''))} placeholder={'Set exact ' + (isDuration ? 'minutes' : unit || 'amount')}
                   keyboardType="decimal-pad" accessibilityLabel="Set exact value" style={{ padding: 13, fontSize: 15, backgroundColor: p.bg }} />
               </View>
-              <Button label="Set" kind="outline" small style={{ paddingHorizontal: 18 }} disabled={!manual || isNaN(Number(manual))}
-                onPress={() => { st.setProgress(c.id, Number(manual)); setManual(''); }} />
+              <Button label="Set" kind="outline" small style={{ paddingHorizontal: 18 }} disabled={manualValue === null}
+                onPress={() => { if (manualValue === null) return; st.setProgress(c.id, manualValue); setManual(''); }} />
             </View>
             <Muted style={{ marginTop: 16 }}>Partial counts proportionally: {Math.round(credit * 100)}% of this commitment right now.</Muted>
             {entry.progress > 0 ? <TextLink label="Reset to zero" color={p.muted} size={13} onPress={() => st.setProgress(c.id, 0)} style={{ marginTop: 4 }} /> : null}

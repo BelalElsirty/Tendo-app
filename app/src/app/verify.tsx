@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { localAuth } from '../services/auth';
+import { AuthUnavailableError, localAuth } from '../services/auth';
 import { useTendo } from '../state/store';
 import { usePalette } from '../theme/useTheme';
 import { BackLink, Body, Button, Display, Field, Screen, Spacer, T, TextLink } from '../ui/kit';
@@ -19,6 +19,15 @@ export default function Verify() {
     if (code.length !== 6 || !(await localAuth.verifyEmail(email, code))) return setBad(true);
     confirmEmail();
     router.replace('/');
+  }
+
+  async function resend() {
+    try {
+      await localAuth.resendCode(email);
+      toast('New code sent to ' + (email || 'your inbox') + '.');
+    } catch (e) {
+      toast(e instanceof AuthUnavailableError ? e.message : 'Couldn’t send a new code. Try again.');
+    }
   }
 
   const changeEmail = async () => { await signOut(); router.replace('/register'); };
@@ -42,7 +51,7 @@ export default function Verify() {
       />
       {bad ? <T size={13} color={p.danger} style={{ marginTop: 12, textAlign: 'center' }} accessibilityRole="alert">That code doesn't match. Six digits, from the email.</T> : null}
       <Button label="Verify" disabled={code.length !== 6} onPress={submit} style={{ marginTop: 20 }} />
-      <TextLink label="Resend code" center onPress={async () => { await localAuth.resendCode(email); toast('New code sent to ' + (email || 'your inbox') + '.'); }} style={{ marginTop: 12 }} />
+      <TextLink label="Resend code" center onPress={resend} style={{ marginTop: 12 }} />
       <Spacer flex h={20} />
       <View style={{ alignItems: 'center' }}>
         <T size={12.5} color={p.muted}>Wrong address? <T size={12.5} color={p.secondary} style={{ textDecorationLine: 'underline' }} onPress={changeEmail} accessibilityRole="link">Change it</T></T>
