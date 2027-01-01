@@ -53,6 +53,7 @@ export const localAuth: AuthService = {
     return /^\d{6}$/.test(code);
   },
   async resendCode() {
+    guard();
     await wait(200);
   },
   async signIn(email) {
@@ -66,6 +67,7 @@ export const localAuth: AuthService = {
     return { email: '', name: '', provider };
   },
   async sendPasswordReset() {
+    guard();
     await wait(300);
   },
   async signOut() {},

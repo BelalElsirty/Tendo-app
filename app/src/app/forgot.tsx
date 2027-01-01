@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { isValidEmail, localAuth } from '../services/auth';
+import { AuthUnavailableError, isValidEmail, localAuth } from '../services/auth';
 import { usePalette } from '../theme/useTheme';
 import { BackLink, Body, Button, Display, Field, Muted, Screen, T } from '../ui/kit';
 import { toast } from '../ui/Toast';
@@ -12,7 +12,11 @@ export default function Forgot() {
 
   async function submit() {
     if (!isValidEmail(email)) return setErr('That email doesn’t look right.');
-    await localAuth.sendPasswordReset(email.trim());
+    try {
+      await localAuth.sendPasswordReset(email.trim());
+    } catch (e) {
+      return setErr(e instanceof AuthUnavailableError ? e.message : 'Couldn’t send the reset link. Try again.');
+    }
     toast('Reset link sent. Check your inbox.');
     router.back();
   }
