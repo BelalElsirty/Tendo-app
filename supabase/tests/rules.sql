@@ -297,7 +297,8 @@ do $$ begin
           from profiles where id = '00000000-0000-0000-0000-00000000000b'), 'tombstone';
   assert not exists (select 1 from days where user_id = '00000000-0000-0000-0000-00000000000b'), 'personal data purged';
   assert not exists (select 1 from friendships), 'friendships purged';
-  delete from auth.users where id = '00000000-0000-0000-0000-00000000000b';
+  assert not exists (select 1 from auth.users where id = '00000000-0000-0000-0000-00000000000b'), 'purge deletes the login (email)';
+  assert exists (select 1 from auth.users where id = '00000000-0000-0000-0000-00000000000a'), 'other logins kept';
   assert exists (select 1 from profiles where id = '00000000-0000-0000-0000-00000000000b'), 'tombstone outlives the login';
 end $$;
 
