@@ -1,19 +1,17 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
-import { usePalette } from '../theme/useTheme';
-import { Button, Screen, T } from '../ui/kit';
+import { Button, Num, Screen, T } from '../ui/kit';
 import { LegalLine } from '../ui/Legal';
 import { Logo } from '../ui/Logo';
 
 export default function Welcome() {
-  const p = usePalette();
   return (
-    <Screen gutter={24} scroll={false}>
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <Logo />
-        <T w={700} size={44} style={{ marginTop: 24, letterSpacing: -1.3 }} accessibilityRole="header">Tendo</T>
-        <T w={600} size={12} color={p.muted} style={{ marginTop: 10, letterSpacing: 2.6 }}>KEEP YOUR WAY</T>
-        <T size={16} color={p.secondary} style={{ marginTop: 18, lineHeight: 24, maxWidth: 280, textAlign: 'center' }}>
+    <Screen scroll={false}>
+      <Logo size={88} />
+      <View style={{ flex: 1, justifyContent: 'flex-end', paddingBottom: 34 }}>
+        <Num size={104} style={{ lineHeight: 110, marginLeft: -3 }}>Tendo</Num>
+        <T w={700} size={24} style={{ marginTop: 2 }}>keep your way</T>
+        <T soft size={17} style={{ marginTop: 16, lineHeight: 25, maxWidth: 320 }}>
           Daily commitments, one honest number, and people who'll notice.
         </T>
       </View>

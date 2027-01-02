@@ -12,7 +12,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#14100D",
+        "backgroundColor": "#0C2F33",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -35,12 +35,12 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#14100D"
+          "backgroundColor": "#0C2F33"
         }
       ]
     ],
     "scheme": "tendo",
-    "backgroundColor": "#14100D",
+    "backgroundColor": "#0C2F33",
     "experiments": {
       "typedRoutes": false
     }

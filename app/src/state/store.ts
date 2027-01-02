@@ -63,6 +63,8 @@ export interface Settings {
   dayEndCustom: string;
   threshold: Threshold;
   theme: ThemeName;
+  /** Black background behind the dark themes. Ignored by the light one. */
+  pureBlack: boolean;
   tone: Tone;
   notificationsAsked: boolean;
   notificationsGranted: boolean;
@@ -142,7 +144,7 @@ interface Actions {
 export type TendoState = Data & Actions;
 
 export const DEFAULT_SETTINGS: Settings = {
-  dayEnd: 'Midnight', dayEndCustom: '00:30', threshold: 80, theme: 'warm', tone: 'Balanced',
+  dayEnd: 'Midnight', dayEndCustom: '00:30', threshold: 80, theme: 'teal', pureBlack: false, tone: 'Balanced',
   notificationsAsked: false, notificationsGranted: false, manyDismissed: false, heavyDismissedOn: null,
 };
 

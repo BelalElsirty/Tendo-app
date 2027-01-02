@@ -1,12 +1,14 @@
-import Svg, { Path, Rect } from 'react-native-svg';
+import Svg, { Rect } from 'react-native-svg';
 import { usePalette } from '../theme/useTheme';
 
+/** The score bar standing on a stem: a T whose last piece is still to be kept. */
 export function Logo({ size = 76 }: { size?: number }) {
   const p = usePalette();
   return (
     <Svg width={size} height={size} viewBox="0 0 76 76" accessibilityLabel="Tendo">
-      <Rect width={76} height={76} rx={22} fill={p.surface} />
-      <Path d="M38 20a18 18 0 1 1-12.7 30.7" fill="none" stroke={p.olive} strokeWidth={5} strokeLinecap="round" />
+      <Rect x={0} y={6} width={22} height={20} fill={p.text} />
+      <Rect x={25} y={6} width={22} height={64} fill={p.text} />
+      <Rect x={50} y={6} width={26} height={20} fill={p.accent} />
     </Svg>
   );
 }

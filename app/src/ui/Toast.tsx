@@ -23,7 +23,8 @@ export const toast = (m: string) => useToast.getState().show(m);
 
 /** Brief, factual confirmation at the bottom of the screen (PRD §35). */
 export function ToastHost({ bottom = 98 }: { bottom?: number }) {
-  const p = usePalette();
+  const p = usePalette('panel');
+  const ground = usePalette('ground');
   const { message, key, clear } = useToast();
   useEffect(() => {
     if (!message) return;
@@ -39,9 +40,9 @@ export function ToastHost({ bottom = 98 }: { bottom?: number }) {
         entering={FadeInDown.duration(200)}
         exiting={FadeOut.duration(150)}
         accessibilityLiveRegion="polite"
-        style={{ width: '100%', maxWidth: 400, backgroundColor: p.oliveFill, borderWidth: 1, borderColor: p.oliveBd, borderRadius: 10, paddingVertical: 14, paddingHorizontal: 16 }}
+        style={{ width: '100%', maxWidth: 400, backgroundColor: p.bg, borderWidth: 2, borderColor: ground.bg, paddingVertical: 14, paddingHorizontal: 16 }}
       >
-        <T size={14} color="#E4E9D8">{message}</T>
+        <T w={600} size={14} color={p.text}>{message}</T>
       </Animated.View>
     </View>
   );

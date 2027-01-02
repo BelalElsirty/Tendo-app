@@ -101,5 +101,5 @@ export function scheduleSummary(p: SchedulePattern, timeLabel: string, start: st
     : p.kind === 'perWeek'
       ? 'Due ' + p.times + (p.times === 1 ? ' time' : ' times') + ' a week, any days'
       : 'Due ' + patternLabel(p);
-  return when + ' · ' + timeLabel.toLowerCase() + ', starting ' + start + (end ? ' until ' + end : '') + '.';
+  return when + ', ' + timeLabel.toLowerCase() + ', starting ' + start + (end ? ' until ' + end : '') + '.';
 }

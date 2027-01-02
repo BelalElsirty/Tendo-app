@@ -89,9 +89,9 @@ export function useTodayModel(): TodayModel {
 }
 
 export function scoreHeadline(m: TodayModel): { text: string; sub: string; fraction: number } {
-  if (m.day?.recovery) return { text: '—', sub: 'Recovery day · no score today', fraction: 0 };
+  if (m.day?.recovery) return { text: '—', sub: 'Recovery day, no score today', fraction: 0 };
   if (m.score.score === null) return { text: '—', sub: 'Nothing due today', fraction: 0 };
-  if (m.tooNew) return { text: '—', sub: 'Too new to rate · day ' + Math.min(MIN_RATED_DAYS, m.closedDays + 1) + ' of ' + MIN_RATED_DAYS, fraction: m.score.score / 100 };
+  if (m.tooNew) return { text: '—', sub: 'Too new to rate, day ' + Math.min(MIN_RATED_DAYS, m.closedDays + 1) + ' of ' + MIN_RATED_DAYS, fraction: m.score.score / 100 };
   const sub = m.delta === null ? 'Your first rated day' : (m.delta >= 0 ? '+' + m.delta : String(m.delta)) + ' vs your 30-day average';
   return { text: String(m.score.score), sub, fraction: m.score.score / 100 };
 }

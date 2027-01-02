@@ -13,7 +13,7 @@ export type Persisted = Record<string, unknown>;
 
 export type MigrationStep = (state: Persisted) => Persisted;
 
-export const STORE_VERSION = 2;
+export const STORE_VERSION = 3;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -51,9 +51,20 @@ export function upgradeIdsToUuid(state: Persisted, makeId: () => string): Persis
   return { ...state, commitments, days };
 }
 
+/**
+ * v3: the two themes, Warm dark and Pure black, became three colour themes plus a pure black option.
+ * Both old themes map to the new default; someone on Pure black keeps their black background.
+ */
+export function upgradeTheme(state: Persisted): Persisted {
+  const s = state.settings;
+  if (!isObj(s) || (s.theme !== 'warm' && s.theme !== 'black')) return state;
+  return { ...state, settings: { ...s, theme: 'teal', pureBlack: s.theme === 'black' } };
+}
+
 /** Step N upgrades data saved at version N − 1 to version N. */
 export const steps: Record<number, MigrationStep> = {
   2: s => upgradeIdsToUuid(s, newId),
+  3: upgradeTheme,
 };
 
 /**
