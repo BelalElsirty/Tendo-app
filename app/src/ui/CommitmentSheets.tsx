@@ -8,7 +8,7 @@ import { currentSchedule, isWeekly, patternLabel, weeklyTarget } from '../domain
 import { useTendo } from '../state/store';
 import { usePalette } from '../theme/useTheme';
 import { DateField } from './DateField';
-import { Body, Button, Field, Muted, OptionRow, T, TextLink } from './kit';
+import { Body, Button, Field, Muted, Num, OptionRow, T, TextLink } from './kit';
 import { ActionList, Sheet } from './Sheet';
 import { toast } from './Toast';
 
@@ -34,7 +34,7 @@ export function quickSteps(target: number): number[] {
 }
 
 export function CommitmentSheets({ ctl }: { ctl: Controller }) {
-  const p = usePalette();
+  const p = usePalette('panel');
   const st = useTendo();
   const c = st.commitments.find(x => x.id === ctl.target?.id);
   const [pauseMode, setPauseMode] = useState<'resume' | 'date'>('resume');
@@ -54,7 +54,7 @@ export function CommitmentSheets({ ctl }: { ctl: Controller }) {
   const close = () => { ctl.close(); setManual(''); setPauseMode('resume'); setPauseDate(null); };
   const go = (k: SheetKind) => ctl.open(c.id, k);
 
-  const meta = c.category + ' · ' + patternLabel(currentSchedule(c).pattern);
+  const meta = c.category + ', ' + patternLabel(currentSchedule(c).pattern);
 
   const actions = [
     ...(plannedToday && !skipped ? [{
@@ -99,13 +99,13 @@ export function CommitmentSheets({ ctl }: { ctl: Controller }) {
   return (
     <>
       <Sheet visible={kind === 'actions'} onClose={close} title={c.name}>
-        <T size={13} color={p.muted} style={{ marginTop: 5 }}>{meta}</T>
+        <T size={14} soft style={{ marginTop: 5 }}>{meta}</T>
         <ActionList items={actions} />
       </Sheet>
 
       <Sheet visible={kind === 'pause'} onClose={close} title={'Pause ' + c.name}>
-        <Body size={13.5} style={{ marginTop: 8 }}>Paused commitments leave Today and never count as missed. History is kept.</Body>
-        <View style={{ gap: 9, marginTop: 18 }}>
+        <Body size={14} style={{ marginTop: 8 }}>Paused commitments leave Today and never count as missed. History is kept.</Body>
+        <View style={{ marginTop: 14 }}>
           <OptionRow label="Until I resume" note="Off Today until you bring it back" on={pauseMode === 'resume'} onPress={() => setPauseMode('resume')} />
           <OptionRow label="Until a date" note="Comes back on its own that morning" on={pauseMode === 'date'} onPress={() => setPauseMode('date')} />
         </View>
@@ -121,12 +121,12 @@ export function CommitmentSheets({ ctl }: { ctl: Controller }) {
             toast(c.name + (until ? ' paused until ' + shortLabel(until) + '.' : ' paused until you resume.'));
           }}
         />
-        <TextLink label="Cancel" color={p.textSoft} center size={14} onPress={close} style={{ marginTop: 10 }} />
+        <TextLink label="Cancel" center size={14} onPress={close} style={{ marginTop: 10 }} />
       </Sheet>
 
       <Sheet visible={kind === 'delete'} onClose={close} title={'Delete ' + c.name + ' permanently?'}>
-        <Body size={13.5} style={{ marginTop: 10 }}>This removes the commitment and all of its history from your days, scores and streaks. It cannot be undone.</Body>
-        <Body size={13.5} style={{ marginTop: 6 }}>Archive takes it off Today and keeps the history.</Body>
+        <Body size={14} style={{ marginTop: 10 }}>This removes the commitment and all of its history from your days, scores and streaks. It cannot be undone.</Body>
+        <Body size={14} style={{ marginTop: 6 }}>Archive takes it off Today and keeps the history.</Body>
         <Button label="Archive instead" style={{ marginTop: 18 }} onPress={() => { st.archive(c.id); close(); toast(c.name + ' archived. History kept.'); }} />
         <View style={{ marginTop: 10 }}>
           <Button label="Delete permanently" kind="outline" small onPress={() => {
@@ -136,16 +136,16 @@ export function CommitmentSheets({ ctl }: { ctl: Controller }) {
             toast(name + ' deleted permanently.');
           }} />
         </View>
-        <TextLink label="Cancel" color={p.textSoft} center size={14} onPress={close} style={{ marginTop: 10 }} />
+        <TextLink label="Cancel" center size={14} onPress={close} style={{ marginTop: 10 }} />
       </Sheet>
 
       <Sheet visible={kind === 'log'} onClose={close} title={c.name}>
         {weekly ? (
           <>
-            <T size={13} color={p.muted} style={{ marginTop: 5 }}>Times this week</T>
-            <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 8, marginTop: 22 }}>
-              <T w={700} size={49} color={p.olive} style={{ letterSpacing: -1.4 }}>{wkCount}</T>
-              <T size={16} color={p.muted}>/ {wkTarget} this week</T>
+            <T size={14} soft style={{ marginTop: 5 }}>Times this week</T>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10, marginTop: 12 }}>
+              <Num size={72} style={{ lineHeight: 78 }}>{wkCount}</Num>
+              <T soft size={17}>of {wkTarget} this week</T>
             </View>
             <Button label={done ? 'Undo today' : 'Done today'} kind={done ? 'outline' : 'primary'} style={{ marginTop: 20 }}
               onPress={() => { st.setDone(c.id, !done); close(); }} />
@@ -153,32 +153,32 @@ export function CommitmentSheets({ ctl }: { ctl: Controller }) {
           </>
         ) : (
           <>
-            <T size={13} color={p.muted} style={{ marginTop: 5 }}>{isDuration ? 'Time spent today' : 'Amount today'}</T>
-            <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 8, marginTop: 22 }}>
-              <T w={700} size={49} color={p.olive} style={{ letterSpacing: -1.4, fontVariant: ['tabular-nums'] }}>{formatPoints(entry.progress)}</T>
-              <T size={16} color={p.muted}>/ {formatPoints(tgt)} {unit}</T>
+            <T size={14} soft style={{ marginTop: 5 }}>{isDuration ? 'Time spent today' : 'Amount today'}</T>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10, marginTop: 12 }}>
+              <Num size={72} style={{ lineHeight: 78 }}>{formatPoints(entry.progress)}</Num>
+              <T soft size={17}>of {formatPoints(tgt)} {unit}</T>
             </View>
-            <View style={{ height: 6, borderRadius: 4, backgroundColor: p.raised, marginTop: 18, overflow: 'hidden' }}
+            <View style={{ height: 12, borderWidth: 1.5, borderColor: p.text, marginTop: 10 }}
               accessible accessibilityLabel={Math.round(credit * 100) + ' percent of target'}>
-              <View style={{ height: '100%', width: `${Math.round(credit * 100)}%`, backgroundColor: p.olive, borderRadius: 4 }} />
+              <View style={{ height: '100%', width: `${Math.round(credit * 100)}%`, backgroundColor: p.text }} />
             </View>
-            <View style={{ flexDirection: 'row', gap: 9, marginTop: 20 }}>
+            <View style={{ flexDirection: 'row', gap: 6, marginTop: 20 }}>
               {steps.map(n => (
                 <Button key={n} label={'+' + formatPoints(n) + (unit ? ' ' + unit : '')} kind="outline" small style={{ flex: 1 }}
                   onPress={() => st.setProgress(c.id, Math.round((entry.progress + n) * 100) / 100)} />
               ))}
               <Button label="Done" kind="outline" small style={{ flex: 1 }} onPress={() => st.setProgress(c.id, tgt)} />
             </View>
-            <View style={{ flexDirection: 'row', gap: 9, marginTop: 12, alignItems: 'center' }}>
+            <View style={{ flexDirection: 'row', gap: 6, marginTop: 12, alignItems: 'center' }}>
               <View style={{ flex: 1 }}>
                 <Field value={manual} onChangeText={t => setManual(t.replace(/[^\d.,]/g, ''))} placeholder={'Set exact ' + (isDuration ? 'minutes' : unit || 'amount')}
-                  keyboardType="decimal-pad" accessibilityLabel="Set exact value" style={{ padding: 13, fontSize: 15, backgroundColor: p.bg }} />
+                  keyboardType="decimal-pad" accessibilityLabel="Set exact value" style={{ padding: 13, fontSize: 15}} />
               </View>
               <Button label="Set" kind="outline" small style={{ paddingHorizontal: 18 }} disabled={manualValue === null}
                 onPress={() => { if (manualValue === null) return; st.setProgress(c.id, manualValue); setManual(''); }} />
             </View>
             <Muted style={{ marginTop: 16 }}>Partial counts proportionally: {Math.round(credit * 100)}% of this commitment right now.</Muted>
-            {entry.progress > 0 ? <TextLink label="Reset to zero" color={p.muted} size={13} onPress={() => st.setProgress(c.id, 0)} style={{ marginTop: 4 }} /> : null}
+            {entry.progress > 0 ? <TextLink label="Reset to zero" size={13} onPress={() => st.setProgress(c.id, 0)} style={{ marginTop: 4 }} /> : null}
             <Button label="Save progress" style={{ marginTop: 12 }} onPress={close} />
           </>
         )}

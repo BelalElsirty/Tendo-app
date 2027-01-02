@@ -8,16 +8,15 @@ import { countWord } from '../../../domain/tone';
 import type { TimeOfDay } from '../../../domain/types';
 import { useTendo } from '../../../state/store';
 import { scoreHeadline, useDayNumber, useTodayModel, type PlannedItem } from '../../../state/todayModel';
-import { radius } from '../../../theme/tokens';
 import { usePalette } from '../../../theme/useTheme';
 import { CommitmentRow } from '../../../ui/CommitmentRow';
 import { CommitmentSheets, useCommitmentSheets } from '../../../ui/CommitmentSheets';
-import { Button, Card, Display, Eyebrow, Muted, Screen, T } from '../../../ui/kit';
-import { ScoreArc } from '../../../ui/ScoreArc';
+import { Button, HeadlineScore, LedgerRow, Muted, Note, Num, Screen, Surface, T, TextLink, TopLine } from '../../../ui/kit';
+import { ScoreBar } from '../../../ui/ScoreBar';
 import { Sheet } from '../../../ui/Sheet';
 
 const ORDER: TimeOfDay[] = ['morning', 'afternoon', 'evening', 'any'];
-const SECTION_LABEL: Record<TimeOfDay, string> = { morning: 'MORNING', afternoon: 'AFTERNOON', evening: 'EVENING', any: 'ANY TIME' };
+const SECTION_LABEL: Record<TimeOfDay, string> = { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening', any: 'Any time' };
 /** How long a just-completed row holds its place before settling below unfinished rows. */
 const SETTLE_MS = 520;
 const HEAVY_DAY = 8;
@@ -43,7 +42,6 @@ function useSettling(items: PlannedItem[]) {
 }
 
 export default function Today() {
-  const p = usePalette();
   const reduce = useReducedMotion();
   const m = useTodayModel();
   const dayNo = useDayNumber();
@@ -81,124 +79,108 @@ export default function Today() {
     />
   );
 
+  const scored = m.score.possible > 0;
+  const waiting = !!priority && !priority.done;
+  const hasActive = st.commitments.some(c => c.lifecycle === 'active');
+
   return (
     <Screen>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
-        <T w={700} size={22} accessibilityRole="header">{longLabel(m.today)}</T>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-          <T size={11} color={p.muted} style={{ letterSpacing: 0.66 }}>DAY {dayNo}</T>
-          <View style={{ width: 7, height: 7, borderRadius: 999, backgroundColor: p.olive }} />
+      <TopLine left={longLabel(m.today)} right={'Day ' + dayNo} header />
+
+      <Pressable onPress={() => router.push('/today/score')} accessibilityRole="button" style={{ marginTop: 26 }}
+        accessibilityLabel={'Discipline Score ' + (head.text === '—' ? 'not rated' : head.text) + '. ' + head.sub + '. ' + m.coach + ' See the math.'}>
+        <HeadlineScore value={head.text}>
+          <T w={700} size={24} style={{ lineHeight: 27 }}>{m.coach}</T>
+          <T soft size={14} style={{ marginTop: 7, lineHeight: 19 }}>{head.sub}</T>
+        </HeadlineScore>
+        <View style={{ marginTop: 24 }}><ScoreBar items={m.score.items} priorityId={priorityId} /></View>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, marginTop: 10 }}>
+          <T soft size={14} style={{ flexShrink: 1 }}>{scored ? formatPoints(m.score.earned) + ' of ' + m.score.possible + ' points earned' : 'No points on the board today'}</T>
+          <T link size={14}>See the math</T>
         </View>
-      </View>
+      </Pressable>
+
       {mood ? (
-        <View style={{ flexDirection: 'row', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
-          <T size={12.5} color={p.muted}>Feeling {mood.toLowerCase()} · only you see this</T>
-          {!m.day?.moodEdited ? (
-            <T size={12.5} w={600} color={p.olive} accessibilityRole="button" onPress={() => router.push('/checkin')}>Change</T>
-          ) : null}
-        </View>
+        <T soft size={14} style={{ marginTop: 16, lineHeight: 20 }}>
+          Feeling {mood.toLowerCase()}. Only you see this.{!m.day?.moodEdited ? <>{' '}<T link size={14} accessibilityRole="button" onPress={() => router.push('/checkin')}>Change</T></> : null}
+        </T>
       ) : null}
-
-      <ScoreArc fraction={head.fraction} text={head.text} sub={head.sub} onPress={() => router.push('/today/score')} />
-
-      <T w={700} size={22} style={{ marginTop: 30, letterSpacing: -0.22 }}>{m.coach}</T>
 
       {heavy ? (
-        <Card tone="outline" style={{ marginTop: 18 }}>
-          <T w={600} size={14.5}>You have {m.score.items.length} commitments today.</T>
-          <T size={13} color={p.secondary} style={{ marginTop: 5, lineHeight: 19 }}>Want to mark a few as optional? Optional ones can't lower your score.</T>
-          <View style={{ flexDirection: 'row', gap: 9, marginTop: 14 }}>
-            <Pill label="Review" primary onPress={() => router.push('/today/manage')} />
-            <Pill label="Keep all" onPress={() => st.updateSettings({ heavyDismissedOn: m.today })} />
+        <Note style={{ marginTop: 20 }}>
+          <T w={700} size={16}>You have {m.score.items.length} commitments today.</T>
+          <T soft size={14} style={{ marginTop: 4, lineHeight: 20 }}>Want to mark a few as optional? Optional ones can't lower your score.</T>
+          <View style={{ flexDirection: 'row', gap: 22, marginTop: 8 }}>
+            <TextLink label="Review" onPress={() => router.push('/today/manage')} />
+            <TextLink label="Keep all" onPress={() => st.updateSettings({ heavyDismissedOn: m.today })} />
           </View>
-        </Card>
-      ) : null}
-
-      {priority ? (
-        <>
-          <Eyebrow color={p.olive} style={{ marginTop: 24, marginBottom: 8 }}>Today's priority</Eyebrow>
-          {row(priority, true)}
-        </>
+        </Note>
       ) : null}
 
       {m.planned.length === 0 ? (
-        <View style={{ marginTop: 24, borderWidth: 1, borderStyle: 'dashed', borderColor: p.border, borderRadius: radius.lg, paddingVertical: 28, paddingHorizontal: 22, alignItems: 'center' }}>
-          <T w={700} size={20} style={{ letterSpacing: -0.2 }}>{st.commitments.some(c => c.lifecycle === 'active') ? 'Nothing due today.' : 'Nothing committed yet.'}</T>
-          <T size={14} color={p.secondary} style={{ marginTop: 8, lineHeight: 21, textAlign: 'center' }}>
-            {st.commitments.some(c => c.lifecycle === 'active')
+        <Surface kind="panel" style={{ marginTop: 26, paddingVertical: 26 }}>
+          <T w={700} size={24}>{hasActive ? 'Nothing due today.' : 'Nothing committed yet.'}</T>
+          <T soft style={{ marginTop: 8, lineHeight: 22 }}>
+            {hasActive
               ? 'Nothing on your schedule lands today. The score waits for tomorrow.'
               : 'A score needs something to measure. Add two or three things you\'d do on a good day.'}
           </T>
-          <Pill label="Add your first" primary onPress={() => router.push('/create')} style={{ marginTop: 18 }} />
-        </View>
+          {hasActive ? null : <Button label="Add your first" onPress={() => router.push('/create')} style={{ marginTop: 18 }} />}
+        </Surface>
       ) : null}
 
-      {rest.length > 0 ? (
-        <>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 24, marginBottom: 8 }}>
-            <Eyebrow>My commitments</Eyebrow>
-          </View>
-          <View style={{ gap: 18 }}>
-            {sections.map(sec => (
-              <View key={sec.key} style={{ gap: 10 }}>
+      <View style={{ marginTop: m.planned.length ? 26 : 0 }}>
+        {priority ? <Surface kind={waiting ? 'band' : 'panel'}>{row(priority, true)}</Surface> : null}
+        {rest.length > 0 ? (
+          <Surface kind="panel">
+            {sections.map((sec, n) => (
+              <View key={sec.key}>
                 {sec.label ? (
-                  <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }} accessible accessibilityRole="header"
-                    accessibilityLabel={sec.label.toLowerCase() + ', ' + sec.progress.replace(' / ', ' of ') + ' done'}>
-                    <T w={600} size={11} color={p.faint} style={{ letterSpacing: 1.54 }}>{sec.label}</T>
-                    <T size={11} color={p.faint} style={{ fontVariant: ['tabular-nums'] }}>{sec.progress}</T>
+                  <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingTop: 16, paddingBottom: 4 }} accessible accessibilityRole="header"
+                    accessibilityLabel={sec.label + ', ' + sec.progress.replace(' / ', ' of ') + ' done'}>
+                    <T w={700} size={14}>{sec.label}</T>
+                    <T soft size={14}>{sec.progress}</T>
                   </View>
                 ) : null}
-                {sec.items.map(i => (
+                {sec.items.map((i, k) => (
                   <Animated.View key={i.c.id} layout={reduce ? undefined : LinearTransition.duration(320)}>
+                    {k > 0 || (!sec.label && n === 0 && priority?.done) ? <Rule /> : null}
                     {row(i)}
                   </Animated.View>
                 ))}
               </View>
             ))}
-          </View>
-        </>
-      ) : null}
+          </Surface>
+        ) : null}
+      </View>
 
       {allDone ? (
-        <Card tone="olive" style={{ marginTop: 16, padding: 20, alignItems: 'center' }}>
-          <Display size={33} color={p.olive}>100%</Display>
-          <T w={700} size={22} style={{ marginTop: 10, letterSpacing: -0.22 }}>All commitments complete.</T>
-          <T w={600} size={17} color={p.muted} style={{ marginTop: 8 }}>keep your way</T>
-          <Pill label="Close out the day" outline onPress={() => setCloseOut(true)} style={{ marginTop: 16 }} />
-        </Card>
+        <View style={{ marginTop: 22 }}>
+          <T w={700} size={22}>All commitments complete.</T>
+          <Button label="Close out the day" kind="outline" small onPress={() => setCloseOut(true)} style={{ marginTop: 14 }} />
+        </View>
       ) : null}
 
-      <View style={{ flexDirection: 'row', gap: 10, marginTop: 20 }}>
-        <Pressable onPress={() => router.push('/create')} accessibilityRole="button"
-          style={{ flex: 1, borderWidth: 1, borderColor: p.border, borderRadius: radius.md, padding: 15, alignItems: 'center', minHeight: 48 }}>
-          <T size={14} color={p.secondary}>+ Add a commitment</T>
-        </Pressable>
-        <Pressable onPress={() => router.push('/today/manage')} accessibilityRole="button"
-          style={{ borderWidth: 1, borderColor: p.border, borderRadius: radius.md, paddingVertical: 15, paddingHorizontal: 18, minHeight: 48 }}>
-          <T size={14} color={p.secondary}>Manage</T>
-        </Pressable>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 }}>
+        <TextLink label="Add a commitment" size={16} onPress={() => router.push('/create')} style={{ minHeight: 44, justifyContent: 'center' }} />
+        <TextLink label="Manage" size={16} onPress={() => router.push('/today/manage')} style={{ minHeight: 44, justifyContent: 'center' }} />
       </View>
 
       <CommitmentSheets ctl={sheets} />
 
       <Sheet visible={closeOut} onClose={() => setCloseOut(false)}>
-        <Eyebrow>Day {dayNo} · closing</Eyebrow>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 12, marginTop: 10 }}>
-          <T w={700} size={49} style={{ letterSpacing: -1.4 }}>{head.text}</T>
-          <T size={13.5} color={p.secondary} style={{ flexShrink: 1 }}>{head.sub}</T>
+        <T soft>Closing day {dayNo}</T>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 14, marginTop: 6 }}>
+          <Num size={72} style={{ lineHeight: 74 }}>{head.text}</Num>
+          <T soft style={{ flexShrink: 1, paddingBottom: 12 }}>{head.sub}</T>
         </View>
-        <View style={{ marginTop: 20, backgroundColor: p.raised, borderRadius: 10, overflow: 'hidden', gap: 1 }}>
-          {m.planned.filter(i => !i.weekly).map(i => (
-            <View key={i.c.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: p.surface, paddingVertical: 13, paddingHorizontal: 14 }}>
-              <View style={{ width: 7, height: 7, borderRadius: 999, backgroundColor: i.done ? p.olive : p.borderStrong }} />
-              <T size={14.5} color={i.done ? p.text : p.muted} style={{ flex: 1 }}>{i.c.name}</T>
-              <T size={13} color={p.muted} style={{ fontVariant: ['tabular-nums'] }}>
-                {i.skipped ? 'skipped' : i.entry.optional ? 'optional' : (i.done ? '+' : '—') + ' ' + formatPoints(i.points)}
-              </T>
-            </View>
-          ))}
+        <View style={{ marginTop: 8 }}>
+          {m.planned.filter(i => !i.weekly).map(i => {
+            const out = i.skipped ? 'Skipped' : i.entry.optional ? 'Optional' : null;
+            return <LedgerRow key={i.c.id} label={i.c.name} note={out ?? (i.done ? 'Kept' : 'Not yet')} value={out ? '–' : String(i.points)} soft={!!out} />;
+          })}
         </View>
-        <T w={700} size={19} style={{ marginTop: 18, lineHeight: 26 }}>
+        <T w={700} size={20} style={{ marginTop: 18, lineHeight: 26 }}>
           {m.left === 0 ? 'Clean sheet. That is how the number climbs.' : countWord(m.left) + ' unfinished. The ones you skip most gain weight over time.'}
         </T>
         <Muted style={{ marginTop: 8 }}>The day closes on its own at your day end. You can still log until then.</Muted>
@@ -208,14 +190,7 @@ export default function Today() {
   );
 }
 
-function Pill({ label, onPress, primary, outline, style }: { label: string; onPress: () => void; primary?: boolean; outline?: boolean; style?: object }) {
+function Rule() {
   const p = usePalette();
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={[{
-      paddingVertical: 11, paddingHorizontal: 20, borderRadius: 999, minHeight: 44, justifyContent: 'center',
-      backgroundColor: primary ? p.olive : 'transparent', borderWidth: primary ? 0 : 1, borderColor: outline ? p.oliveBd : p.border,
-    }, style]}>
-      <T w={600} size={13.5} color={primary ? p.onOlive : outline ? p.olive : p.secondary}>{label}</T>
-    </Pressable>
-  );
+  return <View style={{ height: 1, backgroundColor: p.line }} />;
 }

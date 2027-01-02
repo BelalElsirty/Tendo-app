@@ -27,15 +27,15 @@ export function DateField({ value, onChange, min, max, label, placeholder = 'Cho
       display={Platform.OS === 'ios' ? 'compact' : 'default'}
       minimumDate={min ? pickerDate(min) : undefined}
       maximumDate={max ? pickerDate(max) : undefined}
-      themeVariant="dark"
-      accentColor={p.olive}
+      themeVariant={p.scheme}
+      accentColor={p.text}
       onChange={(e, d) => { setOpen(false); if (e.type === 'set' && d) onChange(toKey(d)); }}
     />
   );
   if (Platform.OS === 'ios') {
     return (
-      <View style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: p.bg, borderWidth: 1, borderColor: p.border, borderRadius: 10, padding: 10 }}>
-        <T size={14} color={p.secondary}>{label}</T>
+      <View style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1.5, borderColor: p.soft, padding: 10 }}>
+        <T size={14} soft>{label}</T>
         {picker}
       </View>
     );
@@ -43,8 +43,8 @@ export function DateField({ value, onChange, min, max, label, placeholder = 'Cho
   return (
     <>
       <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={label + ', ' + (value ? longLabel(value) : 'not set')}
-        style={{ marginTop: 10, backgroundColor: p.bg, borderWidth: 1, borderColor: p.border, borderRadius: 10, padding: 14 }}>
-        <T w={600} size={15} color={value ? p.text : p.faint}>{value ? longLabel(value) : placeholder}</T>
+        style={{ marginTop: 10, borderWidth: 1.5, borderColor: p.soft, padding: 14 }}>
+        <T w={600} size={15} soft={!value}>{value ? longLabel(value) : placeholder}</T>
       </Pressable>
       {open ? picker : null}
     </>

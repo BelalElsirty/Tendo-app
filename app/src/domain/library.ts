@@ -50,11 +50,11 @@ export interface StarterSuggestion {
 
 /** Onboarding step 2 — a balanced whole day, not just self-improvement. */
 export const STARTERS: StarterSuggestion[] = [
-  { key: 's1', name: 'Make bed', category: 'Chores', pattern: { kind: 'daily' }, timeOfDay: 'morning', meta: 'Chores · every morning', pickedByDefault: true },
-  { key: 's2', name: 'Workout', category: 'Body', pattern: { kind: 'days', days: [0, 2, 4] }, timeOfDay: 'afternoon', meta: 'Body · Mon, Wed, Fri', pickedByDefault: true },
-  { key: 's3', name: 'Read 20 pages', category: 'Mind', pattern: { kind: 'daily' }, timeOfDay: 'evening', meta: 'Mind · every day', pickedByDefault: true },
-  { key: 's4', name: 'No phone before 9am', category: 'Focus', pattern: { kind: 'daily' }, timeOfDay: 'morning', meta: 'Focus · every morning', pickedByDefault: false },
-  { key: 's5', name: 'Brush teeth before bed', category: 'Chores', pattern: { kind: 'daily' }, timeOfDay: 'evening', meta: 'Chores · every night', pickedByDefault: true },
+  { key: 's1', name: 'Make bed', category: 'Chores', pattern: { kind: 'daily' }, timeOfDay: 'morning', meta: 'Chores, every morning', pickedByDefault: true },
+  { key: 's2', name: 'Workout', category: 'Body', pattern: { kind: 'days', days: [0, 2, 4] }, timeOfDay: 'afternoon', meta: 'Body, Mon, Wed, Fri', pickedByDefault: true },
+  { key: 's3', name: 'Read 20 pages', category: 'Mind', pattern: { kind: 'daily' }, timeOfDay: 'evening', meta: 'Mind, every day', pickedByDefault: true },
+  { key: 's4', name: 'No phone before 9am', category: 'Focus', pattern: { kind: 'daily' }, timeOfDay: 'morning', meta: 'Focus, every morning', pickedByDefault: false },
+  { key: 's5', name: 'Brush teeth before bed', category: 'Chores', pattern: { kind: 'daily' }, timeOfDay: 'evening', meta: 'Chores, every night', pickedByDefault: true },
 ];
 
 export const INTENT_CHIPS = ['Get stronger', 'Write every day', 'Off my phone', 'Sleep on time'];

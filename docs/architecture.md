@@ -9,9 +9,9 @@ Source of truth for product behaviour: `project/uploads/prd-v1.1.txt` (PRD v1.1,
 | App | Expo SDK 58, React Native 0.88, TypeScript (strict) | One codebase for iOS and Android (PRD platforms). Runs in Expo Go during development; EAS builds for the stores. |
 | Navigation | Expo Router 58 (`src/app/`), `Stack.Protected` guards per account stage | File-based routes, typed links, deep links (`tendo://`). |
 | State | Zustand + `persist` → AsyncStorage | Small, synchronous, offline-first. Local state is the source of truth on the device; sync reconciles later. |
-| Animation | Reanimated 4 (fill sweep, score arc, row reordering) | UI-thread animation; honours Reduce Motion via `useReducedMotion`. |
-| Graphics | react-native-svg | Score arc, Progress chart, tab icons. |
-| Type | Montserrat 400/500/600/700 via `@expo-google-fonts/montserrat` | PRD decision 44. |
+| Animation | Reanimated 4 (hold sweep, score bar, row reordering) | UI-thread animation; honours Reduce Motion via `useReducedMotion`. |
+| Graphics | react-native-svg | Logo, ticks and chevrons. |
+| Type | Archivo 500/600/700 and Archivo Narrow 700 via `@expo-google-fonts` | Supersedes PRD decision 44; see the 2027-01-02 visual redesign spec. |
 | Backend (Phase 2) | Supabase: Postgres + Auth + Row-Level Security + Edge Functions | Postgres fits the relational group/score model; RLS enforces privacy rules in the database, not just the client. |
 | Purchases (Phase 4) | RevenueCat over StoreKit / Play Billing | Restore, entitlements, grace handling, platform copy. |
 | Notifications (Phase 3) | expo-notifications (local reminders) + Expo push for social | Explainer before the OS prompt (PRD §25). |
@@ -35,8 +35,8 @@ app/
       todayModel.ts  Derived "today" view model shared by screens
       draft.ts       Add/Edit commitment draft shared with Custom schedule
     services/      Boundaries that change implementation by phase (auth, notifications, haptics)
-    theme/         Tokens for Warm dark and Pure black
-    ui/            Kit components, sheets, rows, score arc, tab bar
+    theme/         Three colour themes, each with ground, panel and band surfaces
+    ui/            Kit components, sheets, rows, score bar, theme picker, tab bar
     app/           Routes (Expo Router)
 ```
 

@@ -18,7 +18,7 @@ Done, running on device-local storage:
 - Custom schedule: every day / weekdays / weekends / specific days / X per week (1–7) / every X days (2–30), time of day, native start/end pickers, plain-language summary. Edits are versioned; past days keep their schedule.
 - Manage: search, Active/Paused/Archived, category filters.
 - Progress tab: 30-day chart from closed days (text equivalent for screen readers), today / 30-day average / best / streaks.
-- You tab: profile, week average, streak, day end, success threshold, Warm dark / Pure black, tone, legal links, sign out, delete account (type DELETE).
+- You tab: profile, week average, streak, day end, success threshold, three colour themes with a pure black option, tone, legal links, sign out, delete account (type DELETE).
 - Engine: Tendo-day boundary, day close with frozen snapshots, adaptive weights, commitment and personal streaks, weekly targets — 22 unit tests.
 - Supabase schema with RLS and rule triggers, verified on Postgres 16 (`supabase/tests/rules.sql`).
 

@@ -4,9 +4,9 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from '
 import { formatPoints } from '../domain/score';
 import { completeTick, holdTick } from '../services/haptics';
 import type { PlannedItem } from '../state/todayModel';
-import { radius } from '../theme/tokens';
+import { GUTTER } from '../theme/tokens';
 import { usePalette } from '../theme/useTheme';
-import { Box, T, Tag } from './kit';
+import { Box, Num, T, Tag } from './kit';
 
 /** Hold length grows with weight: the heavier the commitment, the longer the hold (×1.0 ≈ 0.9s). */
 export const holdDuration = (weight: number) => 420 + weight * 480;
@@ -14,10 +14,10 @@ export const holdDuration = (weight: number) => 420 + weight * 480;
 const TAP_MS = 250;
 
 export function metaLine(i: PlannedItem): string {
-  if (i.streak > 0 && i.kept !== null) return i.streak + '-day streak · kept ' + Math.round(i.kept * 100) + '%';
+  if (i.streak > 0 && i.kept !== null) return i.streak + '-day streak, kept ' + Math.round(i.kept * 100) + '%';
   if (i.streak > 0) return i.streak + '-day streak';
-  if (i.kept !== null) return 'streak reset · kept ' + Math.round(i.kept * 100) + '%';
-  return 'New · learning your pattern';
+  if (i.kept !== null) return 'Streak reset, kept ' + Math.round(i.kept * 100) + '%';
+  return 'New, learning your pattern';
 }
 
 export function progressLabel(i: PlannedItem): string | null {
@@ -39,7 +39,7 @@ interface Props {
 }
 
 /**
- * Commitment row with press-and-hold completion: an olive sweep fills the row for the
+ * Commitment row with press-and-hold completion: a sweep fills the row for the
  * hold duration, then the row settles as done. Holding a done row undoes it. Tapping opens
  * details. Screen readers get Complete / Undo as an accessibility action (PRD §33).
  */
@@ -51,8 +51,6 @@ export function CommitmentRow({ item, priority, onComplete, onOpen, onActions, o
   const fired = useRef(false);
   const { c, done, skipped } = item;
   const measured = progressLabel(item);
-  const showBar = !!measured && !skipped;
-  const settled = done || skipped;
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
@@ -90,14 +88,10 @@ export function CommitmentRow({ item, priority, onComplete, onOpen, onActions, o
   }
 
   const state = done ? 'completed' : skipped ? 'skipped today' : item.entry.optional ? 'optional, not done' : 'not done';
-  const nameColor = settled ? p.muted : p.text;
-  const wColor = c.weight >= 1.6 ? p.olive : p.muted;
 
   return (
-    <View style={{
-      backgroundColor: priority ? p.oliveBg : p.surface, borderRadius: radius.md, flexDirection: 'row', alignItems: 'stretch', overflow: 'hidden',
-      borderWidth: priority ? 1 : 0, borderColor: p.oliveBd, opacity: settled && !priority ? 0.72 : 1,
-    }}>
+    <View style={{ marginHorizontal: -GUTTER, flexDirection: 'row', alignItems: 'stretch', overflow: 'hidden' }}>
+      <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: p.fill }, fillStyle]} />
       <Pressable
         onPressIn={pressIn}
         onPressOut={pressOut}
@@ -111,40 +105,32 @@ export function CommitmentRow({ item, priority, onComplete, onOpen, onActions, o
           { name: 'more', label: 'More actions' },
         ]}
         onAccessibilityAction={onA11yAction}
-        style={{ flex: 1, minWidth: 0, padding: priority ? 17 : 16, flexDirection: 'row', alignItems: 'center', gap: 14 }}
+        style={{ flex: 1, minWidth: 0, paddingVertical: priority ? 17 : 14, paddingLeft: GUTTER, flexDirection: 'row', alignItems: 'center', gap: 14 }}
       >
-        <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: p.oliveFill }, fillStyle]} />
-        <Box on={done} size={24} dash={skipped} />
+        <Box on={done} dash={skipped} />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <T w={600} size={priority ? 16 : 15.5} color={nameColor} style={{ textDecorationLine: skipped ? 'line-through' : 'none' }}>{c.name}</T>
-          {showBar ? (
-            <View style={{ height: 4, borderRadius: 3, backgroundColor: p.raised, marginTop: 8, overflow: 'hidden' }}>
-              <View style={{ height: '100%', width: `${Math.round(item.fraction * 100)}%`, backgroundColor: p.olive, borderRadius: 3 }} />
+          <T w={priority ? 700 : 600} size={priority ? 20 : 17} soft={skipped} style={{ textDecorationLine: skipped ? 'line-through' : 'none' }}>{c.name}</T>
+          <View style={{ flexDirection: 'row', alignItems: 'center', columnGap: 8, marginTop: 2, flexWrap: 'wrap' }}>
+            {skipped ? <Tag label="Skipped" /> : null}
+            {item.entry.optional && !skipped ? <Tag label="Optional" /> : null}
+            {skipped ? null : <T soft size={13}>{(priority ? 'Today’s priority. ' : '') + (item.weekly ? 'Weekly target, not in the daily score' : metaLine(item))}</T>}
+          </View>
+          {measured && !skipped ? (
+            <View style={{ marginTop: 9, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={{ flex: 1, height: 6, backgroundColor: p.line }}>
+                <View style={{ height: '100%', width: `${Math.round(item.fraction * 100)}%`, backgroundColor: p.text }} />
+              </View>
+              <Pressable onPress={onLog} hitSlop={12} accessibilityRole="button" accessibilityLabel={'Log progress for ' + c.name}>
+                <T link size={13}>{measured}</T>
+              </Pressable>
             </View>
           ) : null}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
-            {skipped ? <Tag label="SKIPPED" tone="sand" /> : null}
-            {item.entry.optional && !skipped ? <Tag label="OPTIONAL" dashed /> : null}
-            <T size={12} color={p.muted}>{item.weekly ? 'Weekly target · not in the daily score' : metaLine(item)}</T>
-          </View>
         </View>
-        <View style={{ alignItems: 'flex-end', flexShrink: 0 }}>
-          {measured && skipped ? (
-            // Logging would quietly undo the skip; "Undo skip" in the actions sheet does it on purpose.
-            <T w={600} size={13} color={p.muted} style={{ fontVariant: ['tabular-nums'] }}>{measured}</T>
-          ) : measured ? (
-            <Pressable onPress={onLog} hitSlop={8} accessibilityRole="button" accessibilityLabel={'Log progress for ' + c.name}>
-              <T w={600} size={13} color={p.olive} style={{ fontVariant: ['tabular-nums'] }}>{measured}</T>
-            </Pressable>
-          ) : null}
-          {!item.weekly ? (
-            <T w={600} size={12.5} color={wColor} style={{ marginTop: measured ? 4 : 0, fontVariant: ['tabular-nums'] }}>×{c.weight.toFixed(1)}</T>
-          ) : null}
-        </View>
+        {!item.weekly ? <Num size={priority ? 30 : 23} soft={skipped || item.entry.optional}>{skipped || item.entry.optional ? '–' : item.points}</Num> : null}
       </Pressable>
       <Pressable onPress={onActions} accessibilityRole="button" accessibilityLabel={'More actions for ' + c.name}
-        style={{ width: 44, alignItems: 'center', justifyContent: 'center' }}>
-        <T size={17} color={p.faint}>⋯</T>
+        style={{ width: 46, alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+        {[0, 1, 2].map(i => <View key={i} style={{ width: 4, height: 4, backgroundColor: p.text }} />)}
       </Pressable>
     </View>
   );

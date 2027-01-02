@@ -1,86 +1,94 @@
 import { View } from 'react-native';
-import Svg, { Circle, Line, Polygon, Polyline } from 'react-native-svg';
 import { addDays, shortLabel } from '../../domain/dates';
 import { useTendo } from '../../state/store';
 import { MIN_RATED_DAYS, scoreHeadline, useTodayModel } from '../../state/todayModel';
-import { radius } from '../../theme/tokens';
-import { usePalette } from '../../theme/useTheme';
-import { Body, Muted, Screen, Stat, T } from '../../ui/kit';
+import { usePalette, useTheme } from '../../theme/useTheme';
+import { Body, Ledger, HeadlineScore, Muted, Screen, T, TopLine } from '../../ui/kit';
 
-const W = 300, H = 150, DAYS = 30;
-const y = (v: number) => 140 - (v / 100) * 128;
+const HEIGHT = 180, DAYS = 30;
+const dayCount = (n: number) => n + (n === 1 ? ' day' : ' days');
 
 export default function Progress() {
   const p = usePalette();
+  const theme = useTheme();
   const m = useTodayModel();
   const days = useTendo(s => s.days);
   const threshold = useTendo(s => s.settings.threshold);
   const head = scoreHeadline(m);
 
   const window = Array.from({ length: DAYS }, (_, i) => addDays(m.today, i - DAYS));
-  const points = window
-    .map((d, i) => ({ d, i, s: days[d]?.summary }))
-    .filter(x => x.s?.status === 'scored' && x.s.score !== null)
-    .map(x => ({ d: x.d, x: (x.i / (DAYS - 1)) * W, v: x.s!.score! }));
-  const scores = points.map(x => x.v);
+  const columns = window.map(d => {
+    const s = days[d]?.summary;
+    if (s?.status !== 'scored' || s.score === null) return { d, score: null, kept: false };
+    // What the day closed with, not today's setting: changing the threshold never rewrites history.
+    return { d, score: s.score, kept: s.success ?? s.score >= threshold };
+  });
+  const points = columns.filter((c): c is { d: string; score: number; kept: boolean } => c.score !== null);
+  const scores = points.map(x => x.score);
   const avg = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null;
   const best = scores.length ? Math.max(...scores) : null;
+  const below = points.filter(x => !x.kept).length;
   const tagged = window.filter(d => days[d]?.summary?.status === 'recovery').length;
   const closed = Object.values(days).filter(d => d.closed).length;
   const enough = points.length >= 2;
-  const line = points.map(pt => pt.x.toFixed(1) + ',' + y(pt.v).toFixed(1)).join(' ');
   const last = points[points.length - 1];
 
   return (
     <Screen>
-      <T w={700} size={28} style={{ letterSpacing: -0.28 }} accessibilityRole="header">Progress</T>
-      <T size={14} color={p.secondary} style={{ marginTop: 6 }}>Your score over the last 30 days</T>
+      <TopLine left="Progress" right="Last 30 days" header />
+      <View style={{ marginTop: 26 }}>
+        <HeadlineScore value={avg === null ? '—' : String(avg)}>
+          <T w={700} size={24} style={{ lineHeight: 27 }}>{avg === null ? 'No average yet' : 'Your 30-day average'}</T>
+        </HeadlineScore>
+      </View>
 
-      <View style={{ marginTop: 22, backgroundColor: p.surface, borderRadius: radius.lg, paddingTop: 18, paddingHorizontal: 16, paddingBottom: 14 }}
-        accessible accessibilityLabel={enough
-          ? '30-day score chart. ' + points.length + ' scored days, average ' + avg + ', best ' + best + ', latest ' + last.v + ' on ' + shortLabel(last.d) + '.'
-          : 'Not enough scored days for a chart yet.'}>
-        {enough ? (
-          <Svg width="100%" height={150} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
-            <Line x1={0} y1={y(threshold)} x2={W} y2={y(threshold)} stroke={p.raised} strokeWidth={1} strokeDasharray="3 4" />
-            <Line x1={0} y1={y(100)} x2={W} y2={y(100)} stroke={p.raised} strokeWidth={1} />
-            <Polygon points={`${points[0].x},${H} ${line} ${last.x},${H}`} fill={p.olive} opacity={0.1} />
-            <Polyline points={line} fill="none" stroke={p.olive} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
-            <Circle cx={last.x} cy={y(last.v)} r={4.5} fill={p.olive} />
-          </Svg>
-        ) : (
-          <View style={{ height: 150, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 }}>
-            <T w={700} size={18} style={{ textAlign: 'center' }}>Score too new to rate.</T>
-            <T size={13} color={p.secondary} style={{ textAlign: 'center', marginTop: 6, lineHeight: 19 }}>
-              The line starts after your first closed days. {Math.max(0, MIN_RATED_DAYS - closed)} more until your score is rated.
-            </T>
+      {enough ? (
+        <>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: HEIGHT, marginTop: 30 }}
+            accessible accessibilityLabel={'30-day score chart. ' + points.length + ' scored days, average ' + avg + ', best ' + best + ', ' + below + ' below your line, latest ' + last.score + ' on ' + shortLabel(last.d) + '.'}>
+            <View style={{ position: 'absolute', left: 0, right: 0, bottom: (threshold / 100) * HEIGHT, height: 1.5, backgroundColor: p.soft }} />
+            {columns.map(c => c.score === null
+              ? <View key={c.d} style={{ flex: 1, height: 2, backgroundColor: p.line }} />
+              : (
+                <View key={c.d} style={{
+                  flex: 1, height: Math.max(4, (c.score / 100) * HEIGHT), backgroundColor: c.kept ? p.text : p.accent,
+                  // A yellow column on a pale ground needs an edge to be seen.
+                  borderWidth: !c.kept && p.scheme === 'light' ? 1.5 : 0, borderColor: p.text,
+                }}>
+                  {c.score > threshold ? <View style={{ position: 'absolute', left: 0, right: 0, bottom: (threshold / 100) * HEIGHT, height: 1.5, backgroundColor: p.bg }} /> : null}
+                </View>
+              ))}
           </View>
-        )}
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
-          {[window[0], window[14], window[29]].map(d => <T key={d} size={11} color={p.muted}>{shortLabel(d).toUpperCase()}</T>)}
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 9 }}>
+            {[window[0], window[14], window[29]].map(d => <T soft key={d} size={13}>{shortLabel(d)}</T>)}
+          </View>
+          <Muted size={14} style={{ marginTop: 8 }}>
+            {below ? theme.accentName + ' days closed below your line, now at ' + threshold + '%.' : 'Every scored day closed at or above your line. It’s at ' + threshold + '% now.'}
+          </Muted>
+        </>
+      ) : (
+        <View style={{ marginTop: 30, borderTopWidth: 1, borderTopColor: p.line, paddingTop: 16 }}>
+          <T w={700} size={20}>Score too new to rate.</T>
+          <Body style={{ marginTop: 6 }}>Columns start after your first closed days. {Math.max(0, MIN_RATED_DAYS - closed)} more until your score is rated.</Body>
         </View>
-      </View>
-      <Muted size={12} style={{ marginTop: 8 }}>Dashed line: your {threshold}% successful-day threshold.</Muted>
+      )}
 
-      <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
-        <Stat label="TODAY" value={head.text} accent />
-        <Stat label="30-DAY AVG" value={avg === null ? '—' : String(avg)} />
-        <Stat label="BEST" value={best === null ? '—' : String(best)} />
-      </View>
-      <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-        <Stat label="STREAK" value={String(m.streak.current)} />
-        <Stat label="BEST STREAK" value={String(m.streak.best)} />
-        <Stat label="DAYS CLOSED" value={String(closed)} />
-      </View>
+      <Ledger style={{ marginTop: 24 }} rows={[
+        ['Today so far', head.text],
+        ['Best day', best === null ? '—' : String(best)],
+        ['Current streak', dayCount(m.streak.current)],
+        ['Best streak', dayCount(m.streak.best)],
+        ['Days closed', String(closed)],
+      ]} />
 
       {enough && avg !== null && m.score.score !== null && !m.tooNew ? (
-        <T w={700} size={20} style={{ marginTop: 18, lineHeight: 27 }}>
+        <T w={700} size={20} style={{ marginTop: 22, lineHeight: 26 }}>
           {m.score.score >= avg
             ? (m.score.score - avg) + ' points above your 30-day average today.'
             : (avg - m.score.score) + ' points under your 30-day average. The day isn’t closed yet.'}
         </T>
       ) : null}
-      {tagged ? <Body size={13.5} style={{ marginTop: 10 }}>{tagged} recovery {tagged === 1 ? 'day sits' : 'days sit'} out of these numbers, as they should.</Body> : null}
+      {tagged ? <Body style={{ marginTop: 10 }}>{tagged} recovery {tagged === 1 ? 'day sits' : 'days sit'} out of these numbers, as they should.</Body> : null}
       <Muted style={{ marginTop: 14 }}>Day-by-day history and corrections arrive in the next build.</Muted>
     </Screen>
   );

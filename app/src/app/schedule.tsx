@@ -7,10 +7,9 @@ import { patternCadence, scheduleSummary, WEEKDAY_SHORT } from '../domain/schedu
 import type { SchedulePattern, TimeOfDay, Weekday } from '../domain/types';
 import { useDraft } from '../state/draft';
 import { useTendo } from '../state/store';
-import { radius } from '../theme/tokens';
 import { usePalette } from '../theme/useTheme';
 import { DateField } from '../ui/DateField';
-import { BackLink, Body, Button, Chip, ChipRow, Display, Eyebrow, Screen, Spacer, Stepper, T, TextLink } from '../ui/kit';
+import { BackLink, Body, Button, Chip, ChipRow, Display, Heading, Screen, Spacer, Stepper, Surface, T, TextLink } from '../ui/kit';
 
 type Kind = SchedulePattern['kind'];
 const PATTERNS: { kind: Kind; label: string }[] = [
@@ -60,22 +59,22 @@ export default function Schedule() {
   return (
     <Screen>
       <BackLink label="Back" onPress={leave} />
-      <Display size={30} style={{ marginTop: 16 }}>Custom schedule</Display>
-      <Body size={13.5} style={{ marginTop: 8 }}>Everything advanced lives here, so the main screen stays short.</Body>
+      <Display style={{ marginTop: 20 }}>Custom schedule</Display>
+      <Body size={14} style={{ marginTop: 8 }}>Everything advanced lives here, so the main screen stays short.</Body>
 
-      <Eyebrow style={{ marginTop: 24, marginBottom: 12 }}>Pattern</Eyebrow>
+      <Heading>Pattern</Heading>
       <ChipRow>{PATTERNS.map(x => <Chip key={x.kind} label={x.label} active={pat.kind === x.kind} onPress={() => d.set({ pattern: defaultPattern(x.kind, pat) })} />)}</ChipRow>
 
       {pat.kind === 'days' ? (
         <>
-          <Eyebrow style={{ marginTop: 24, marginBottom: 12 }}>Days</Eyebrow>
-          <View style={{ flexDirection: 'row', gap: 7 }}>
+          <Heading>Days</Heading>
+          <View style={{ flexDirection: 'row', gap: 4 }}>
             {WEEKDAY_SHORT.map((label, i) => {
               const on = pat.days.includes(i as Weekday);
               return (
                 <Pressable key={label} onPress={() => toggleDay(i as Weekday)} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={label}
-                  style={{ flex: 1, aspectRatio: 1, borderRadius: 10, borderWidth: 1, borderColor: on ? p.olive : p.border, backgroundColor: on ? p.olive : 'transparent', alignItems: 'center', justifyContent: 'center', minHeight: 40 }}>
-                  <T w={600} size={13} color={on ? p.onOlive : p.secondary}>{label[0]}</T>
+                  style={{ flex: 1, height: 50, borderWidth: 1.5, borderColor: on ? p.text : p.line, backgroundColor: on ? p.text : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                  <T w={600} size={16} color={on ? p.bg : p.text}>{label[0]}</T>
                 </Pressable>
               );
             })}
@@ -84,8 +83,8 @@ export default function Schedule() {
       ) : null}
 
       {pat.kind === 'perWeek' ? (
-        <View style={{ marginTop: 18, backgroundColor: p.surface, borderRadius: 10, padding: 15, flexDirection: 'row', alignItems: 'center' }}>
-          <T size={13.5} color={p.secondary} style={{ flex: 1 }}>Times per week</T>
+        <View style={{ marginTop: 20, flexDirection: 'row', alignItems: 'center' }}>
+          <T w={600} size={16} style={{ flex: 1 }}>Times per week</T>
           <Stepper value={String(pat.times)} minusLabel="Fewer times" plusLabel="More times"
             onMinus={() => d.set({ pattern: { kind: 'perWeek', times: Math.max(1, pat.times - 1) } })}
             onPlus={() => d.set({ pattern: { kind: 'perWeek', times: Math.min(7, pat.times + 1) } })} />
@@ -93,33 +92,33 @@ export default function Schedule() {
       ) : null}
 
       {pat.kind === 'interval' ? (
-        <View style={{ marginTop: 18, backgroundColor: p.surface, borderRadius: 10, padding: 15, flexDirection: 'row', alignItems: 'center' }}>
-          <T size={13.5} color={p.secondary} style={{ flex: 1 }}>Every … days</T>
+        <View style={{ marginTop: 20, flexDirection: 'row', alignItems: 'center' }}>
+          <T w={600} size={16} style={{ flex: 1 }}>Every … days</T>
           <Stepper value={String(pat.every)} minusLabel="Shorter interval" plusLabel="Longer interval"
             onMinus={() => d.set({ pattern: { kind: 'interval', every: Math.max(2, pat.every - 1) } })}
             onPlus={() => d.set({ pattern: { kind: 'interval', every: Math.min(30, pat.every + 1) } })} />
         </View>
       ) : null}
 
-      <Eyebrow style={{ marginTop: 24, marginBottom: 12 }}>Time of day</Eyebrow>
+      <Heading>Time of day</Heading>
       <ChipRow>{TIMES.map(t => <Chip key={t} label={TIME_LABELS[t]} active={d.timeOfDay === t} onPress={() => d.set({ timeOfDay: t })} />)}</ChipRow>
 
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 24 }}>
-        <View style={{ flex: 1, borderTopWidth: 1, borderTopColor: p.border, paddingTop: 12 }}>
-          <T size={11} color={p.muted} style={{ letterSpacing: 1.1 }}>STARTS</T>
+        <View style={{ flex: 1 }}>
+          <T w={700} size={16}>Starts</T>
           <DateField label="Starts" value={d.startDate} min={d.editId ? undefined : today} onChange={v => d.set({ startDate: v, endDate: d.endDate && d.endDate < v ? null : d.endDate })} />
         </View>
-        <View style={{ flex: 1, borderTopWidth: 1, borderTopColor: p.border, paddingTop: 12 }}>
-          <T size={11} color={p.muted} style={{ letterSpacing: 1.1 }}>ENDS</T>
+        <View style={{ flex: 1 }}>
+          <T w={700} size={16}>Ends</T>
           <DateField label="Ends" value={d.endDate} min={d.startDate} placeholder="No end date" onChange={v => d.set({ endDate: v })} />
-          {d.endDate ? <TextLink label="Remove end date" size={12} color={p.muted} onPress={() => d.set({ endDate: null })} /> : null}
+          {d.endDate ? <TextLink label="Remove end date" size={14} onPress={() => d.set({ endDate: null })} /> : null}
         </View>
       </View>
-      <View style={{ marginTop: 18, backgroundColor: p.surface, borderRadius: radius.md, padding: 16 }} accessibilityLiveRegion="polite">
-        <T size={13.5} color={p.secondary} style={{ lineHeight: 20 }}>
+      <Surface kind="panel" style={{ marginTop: 24, paddingVertical: 16 }}>
+        <T w={600} size={16} accessibilityLiveRegion="polite" style={{ lineHeight: 23 }}>
           {valid ? scheduleSummary(pat, TIME_LABELS[d.timeOfDay], startLabel, d.endDate ? longLabel(d.endDate) : null) : 'Pick at least one day.'}
         </T>
-      </View>
+      </Surface>
       <Spacer flex h={20} />
       <Button label="Save schedule" disabled={!valid} onPress={save} style={{ marginTop: 22 }} />
     </Screen>

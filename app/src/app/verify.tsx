@@ -3,12 +3,10 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { AuthUnavailableError, localAuth } from '../services/auth';
 import { useTendo } from '../state/store';
-import { usePalette } from '../theme/useTheme';
 import { BackLink, Body, Button, Display, Field, Screen, Spacer, T, TextLink } from '../ui/kit';
 import { toast } from '../ui/Toast';
 
 export default function Verify() {
-  const p = usePalette();
   const email = useTendo(s => s.pendingEmail);
   const confirmEmail = useTendo(s => s.confirmEmail);
   const signOut = useTendo(s => s.signOut);
@@ -33,9 +31,9 @@ export default function Verify() {
   const changeEmail = async () => { await signOut(); router.replace('/register'); };
 
   return (
-    <Screen gutter={24}>
+    <Screen>
       <BackLink label="Back" onPress={changeEmail} />
-      <Display style={{ marginTop: 16 }}>Check your inbox</Display>
+      <Display size={38} style={{ marginTop: 22 }}>Check your inbox</Display>
       <Body style={{ marginTop: 12 }}>We sent a six-digit code to {email || 'your inbox'}.</Body>
       <Field
         value={code}
@@ -49,12 +47,12 @@ export default function Verify() {
         onSubmitEditing={submit}
         style={{ marginTop: 24, padding: 20, fontSize: 26, letterSpacing: 8.8, textAlign: 'center' }}
       />
-      {bad ? <T size={13} color={p.danger} style={{ marginTop: 12, textAlign: 'center' }} accessibilityRole="alert">That code doesn't match. Six digits, from the email.</T> : null}
+      {bad ? <T size={13} danger style={{ marginTop: 12, textAlign: 'center' }} accessibilityRole="alert">That code doesn't match. Six digits, from the email.</T> : null}
       <Button label="Verify" disabled={code.length !== 6} onPress={submit} style={{ marginTop: 20 }} />
       <TextLink label="Resend code" center onPress={resend} style={{ marginTop: 12 }} />
       <Spacer flex h={20} />
       <View style={{ alignItems: 'center' }}>
-        <T size={12.5} color={p.muted}>Wrong address? <T size={12.5} color={p.secondary} style={{ textDecorationLine: 'underline' }} onPress={changeEmail} accessibilityRole="link">Change it</T></T>
+        <T size={14} soft>Wrong address? <T size={14} soft link onPress={changeEmail} accessibilityRole="link">Change it</T></T>
       </View>
     </Screen>
   );

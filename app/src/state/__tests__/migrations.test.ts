@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mergePersisted, migrate, STORE_VERSION, steps, upgradeIdsToUuid, type MigrationStep } from '../migrations';
+import { mergePersisted, migrate, STORE_VERSION, steps, upgradeIdsToUuid, upgradeTheme, type MigrationStep } from '../migrations';
 
 describe('store migrations', () => {
   it('has a step for every version after the first', () => {
@@ -45,6 +45,19 @@ describe('merging saved data into fresh state', () => {
 
   it('keeps fresh state when nothing was saved', () => {
     expect(mergePersisted(undefined, current)).toEqual(current);
+  });
+});
+
+describe('v3: two themes become three, plus pure black', () => {
+  it('moves both old themes to teal and keeps a black background', () => {
+    expect(migrate({ settings: { theme: 'warm', tone: 'Gentle' } }, 2).settings).toEqual({ theme: 'teal', pureBlack: false, tone: 'Gentle' });
+    expect(migrate({ settings: { theme: 'black', tone: 'Gentle' } }, 2).settings).toEqual({ theme: 'teal', pureBlack: true, tone: 'Gentle' });
+  });
+
+  it('leaves new themes and missing settings alone', () => {
+    const indigo = { settings: { theme: 'indigo', pureBlack: true } };
+    expect(upgradeTheme(indigo)).toBe(indigo);
+    expect(upgradeTheme({})).toEqual({});
   });
 });
 

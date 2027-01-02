@@ -1,6 +1,5 @@
-import {
-  Montserrat_400Regular, Montserrat_500Medium, Montserrat_600SemiBold, Montserrat_700Bold, useFonts,
-} from '@expo-google-fonts/montserrat';
+import { Archivo_500Medium, Archivo_600SemiBold, Archivo_700Bold, useFonts } from '@expo-google-fonts/archivo';
+import { ArchivoNarrow_700Bold } from '@expo-google-fonts/archivo-narrow';
 import { Stack } from 'expo-router/stack';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
@@ -46,7 +45,7 @@ function useDayKeeper(enabled: boolean) {
 export default wrapRoot(RootLayout);
 
 function RootLayout() {
-  const [fontsLoaded] = useFonts({ Montserrat_400Regular, Montserrat_500Medium, Montserrat_600SemiBold, Montserrat_700Bold });
+  const [fontsLoaded] = useFonts({ Archivo_500Medium, Archivo_600SemiBold, Archivo_700Bold, ArchivoNarrow_700Bold });
   const hydrated = useHydrated();
   const stage = useTendo(s => s.stage);
   const p = usePalette();
@@ -59,7 +58,7 @@ function RootLayout() {
   return (
     <SafeAreaProvider>
       <View style={{ flex: 1, backgroundColor: p.bg }}>
-        <StatusBar style="light" />
+        <StatusBar style={p.scheme === 'dark' ? 'light' : 'dark'} />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: p.bg }, animation: 'fade' }}>
           <Stack.Screen name="index" />
           <Stack.Screen name="legal" />

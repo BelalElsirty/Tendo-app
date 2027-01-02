@@ -66,7 +66,7 @@ describe('schedules', () => {
 
   it('labels patterns in plain language', () => {
     expect(patternLabel({ kind: 'days', days: [4, 0, 2] })).toBe('Mon, Wed, Fri');
-    expect(scheduleSummary({ kind: 'weekdays' }, 'Morning', 'today', null)).toBe('Due weekdays · morning, starting today.');
+    expect(scheduleSummary({ kind: 'weekdays' }, 'Morning', 'today', null)).toBe('Due weekdays, morning, starting today.');
   });
 });
 

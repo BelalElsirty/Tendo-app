@@ -9,12 +9,11 @@ import { TIME_LABELS } from '../../domain/library';
 import { useTendo } from '../../state/store';
 import { usePalette } from '../../theme/useTheme';
 import { CommitmentSheets, useCommitmentSheets } from '../../ui/CommitmentSheets';
-import { BackLink, Button, Eyebrow, ListRow, List, Muted, Screen, Stat, T, Tag } from '../../ui/kit';
+import { BackLink, Body, Button, Display, Heading, Ledger, ListRow, Muted, Screen, T, Tag } from '../../ui/kit';
 
 const pct = (r: number | null) => (r === null ? '—' : Math.round(r * 100) + '%');
 
 export default function CommitmentDetail() {
-  const p = usePalette();
   const { id } = useLocalSearchParams<{ id: string }>();
   const st = useTendo();
   const sheets = useCommitmentSheets();
@@ -55,66 +54,38 @@ export default function CommitmentDetail() {
           : w > 1 ? 'An occasional miss keeps it slightly above the base weight.'
             : 'You rarely miss it, so it sits at the base weight. The ones you avoid are worth more.');
 
-  const dotColor = (s: DotState) => (s === 'kept' ? p.olive : s === 'today' ? 'transparent' : p.surface);
-  const dotBorder = (s: DotState) => (s === 'kept' ? p.olive : s === 'today' ? p.olive : s === 'missed' ? p.borderStrong : p.raised);
   const keptCount = dots.filter(d => d.state === 'kept').length;
   const missedCount = dots.filter(d => d.state === 'missed').length;
 
   return (
     <Screen>
       <BackLink label="Back" onPress={() => router.back()} />
-      <T w={700} size={30} style={{ marginTop: 16, letterSpacing: -0.3, lineHeight: 34 }} accessibilityRole="header">{c.name}</T>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
-        <T size={13} color={p.muted}>{c.category} · {patternLabel(sched.pattern)} · {TIME_LABELS[c.timeOfDay].toLowerCase()}</T>
-        {c.lifecycle === 'paused' ? <Tag label="PAUSED" /> : null}
-        {c.lifecycle === 'archived' ? <Tag label="ARCHIVED" /> : null}
-      </View>
+      <Display style={{ marginTop: 20 }}>{c.name}</Display>
+      <T soft style={{ marginTop: 6, lineHeight: 21 }}>{c.category}, {patternLabel(sched.pattern)}, {TIME_LABELS[c.timeOfDay].toLowerCase()}</T>
+      {c.lifecycle !== 'active' ? <View style={{ flexDirection: 'row', marginTop: 10 }}><Tag label={c.lifecycle === 'paused' ? 'Paused' : 'Archived'} /></View> : null}
       {c.lifecycle === 'paused' ? (
-        <Muted style={{ marginTop: 8 }}>{c.pausedUntil ? 'Paused. It comes back on ' + longLabel(c.pausedUntil) + '.' : 'Paused until you resume it. It won’t appear on Today or count as missed.'}</Muted>
+        <Muted size={14} style={{ marginTop: 8 }}>{c.pausedUntil ? 'It comes back on ' + longLabel(c.pausedUntil) + '.' : 'Paused until you resume it. It won’t appear on Today or count as missed.'}</Muted>
       ) : null}
 
-      <View style={{ flexDirection: 'row', gap: 10, marginTop: 20 }}>
-        <Stat label="WEIGHT" value={'×' + w.toFixed(1)} accent />
-        <Stat label="STREAK" value={String(streak)} />
-        <Stat label="KEPT" value={pct(k30)} />
-      </View>
-      <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-        <Stat label="BEST STREAK" value={String(best)} />
-        <Stat label="THIS MONTH" value={monthOcc ? monthKept + ' / ' + monthOcc : '—'} />
-      </View>
+      {c.why ? <T w={600} size={21} style={{ marginTop: 20, lineHeight: 28 }}>“{c.why}”</T> : null}
 
-      <View style={{ marginTop: 20, backgroundColor: p.surface, borderRadius: 12, padding: 18 }}>
-        <T size={11} color={p.muted} style={{ letterSpacing: 1.1 }}>MOMENTUM</T>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10, marginTop: 5 }}>
-          <T w={700} size={28} color={p.olive}>{pct(k30)}</T>
-          <T size={12.5} color={p.muted}>last 30 days</T>
-        </View>
-        <View style={{ flexDirection: 'row', gap: 18, marginTop: 14 }}>
-          {[['7 DAYS', k7], ['30 DAYS', k30], ['ALL TIME', kAll]].map(([l, v]) => (
-            <View key={l as string}><T size={11} color={p.muted}>{l as string}</T><T size={15} style={{ marginTop: 3 }}>{pct(v as number | null)}</T></View>
-          ))}
-        </View>
+      <Heading>Last 14 days</Heading>
+      <View style={{ flexDirection: 'row', gap: 3 }} accessible accessibilityLabel={'Last 14 days: ' + keptCount + ' kept, ' + missedCount + ' missed.'}>
+        {dots.map(d => <Dot key={d.date} state={d.state} />)}
       </View>
+      <Muted style={{ marginTop: 10 }}>Solid: kept. Outlined: missed. Dashed: skipped. Thick outline: today.</Muted>
 
-      {c.why ? (
-        <View style={{ marginTop: 12, paddingVertical: 4 }}>
-          <T size={11} color={p.muted} style={{ letterSpacing: 1.1 }}>WHY I DO THIS</T>
-          <T w={600} size={19} color={p.textSoft} style={{ marginTop: 6, lineHeight: 26 }}>{c.why}</T>
-        </View>
-      ) : null}
+      <Ledger style={{ marginTop: 22 }} rows={[
+        ['Current streak', String(streak)],
+        ['Best streak', String(best)],
+        ['This month', monthOcc ? monthKept + ' / ' + monthOcc : '—'],
+        ['Kept, last 7 days', pct(k7)],
+        ['Kept, last 30 days', pct(k30)],
+        ['Kept, all time', pct(kAll)],
+      ]} />
 
-      <View style={{ marginTop: 12, backgroundColor: p.surface, borderRadius: 12, padding: 18 }}>
-        <T w={600} size={14}>Why it's worth ×{w.toFixed(1)}</T>
-        <T size={13.5} color={p.secondary} style={{ marginTop: 8, lineHeight: 21 }}>{whyWeight}</T>
-      </View>
-
-      <Eyebrow style={{ marginTop: 24, marginBottom: 12 }}>Last 14 days</Eyebrow>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }} accessible accessibilityLabel={'Last 14 days: ' + keptCount + ' kept, ' + missedCount + ' missed.'}>
-        {dots.map(d => (
-          <View key={d.date} style={{ width: '12%', flexGrow: 1, aspectRatio: 1, borderRadius: 8, backgroundColor: dotColor(d.state), borderWidth: 1, borderColor: dotBorder(d.state), borderStyle: d.state === 'skipped' ? 'dashed' : 'solid' }} />
-        ))}
-      </View>
-      <Muted size={12} style={{ marginTop: 8 }}>Filled: kept · outlined: missed · dashed: skipped · ringed: today</Muted>
+      <Heading>Why it's worth ×{w.toFixed(1)}</Heading>
+      <Body>{whyWeight}</Body>
 
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 24 }}>
         {planned && !entry.state.startsWith('skip') ? (
@@ -126,10 +97,22 @@ export default function CommitmentDetail() {
         )}
         <Button label="More" kind="outline" small style={{ paddingHorizontal: 20 }} onPress={() => sheets.open(c.id, 'actions')} />
       </View>
-      <List style={{ marginTop: 12 }}>
+      <View style={{ marginTop: 12 }}>
         <ListRow label="Schedule" value={patternLabel(sched.pattern)} onPress={() => router.push({ pathname: '/create', params: { edit: c.id } })} last />
-      </List>
+      </View>
       <CommitmentSheets ctl={sheets} />
     </Screen>
+  );
+}
+
+/** One day: a full column when kept, an outline when missed, a low rule when it wasn't due. */
+function Dot({ state }: { state: DotState }) {
+  const p = usePalette();
+  if (state === 'none' || state === 'off') return <View style={{ flex: 1, height: 44, borderBottomWidth: 2, borderBottomColor: p.line }} />;
+  return (
+    <View style={{
+      flex: 1, height: 44, backgroundColor: state === 'kept' ? p.text : 'transparent', borderStyle: state === 'skipped' ? 'dashed' : 'solid',
+      borderWidth: state === 'today' ? 3 : 1.5, borderColor: state === 'kept' ? p.text : state === 'today' ? p.mark : p.soft,
+    }} />
   );
 }

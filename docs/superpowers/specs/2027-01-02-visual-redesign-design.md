@@ -1,6 +1,6 @@
 # Tendo visual redesign
 
-Status: waiting for approval. Mockup: `2027-01-02-visual-redesign-mockup.png`.
+Status: approved and built, with three colour themes to choose from. First mockup: `2027-01-02-visual-redesign-mockup.png`.
 
 ## Why
 
@@ -12,12 +12,23 @@ AI-made, using a split-complementary scheme with the 60-30-10 rule.
 
 - A look built on what only Tendo does: closing the day's books, with avoided commitments worth more.
 - Split-complementary colour in 60-30-10 proportions.
+- A choice of three colour themes in Settings.
 - All existing behaviour kept: copy, scoring, navigation, hold-to-complete, accessibility actions.
 
-Non-goals: new features, a light theme, changes to stored data. The look would fail if it came back to
+Non-goal: new features beyond the theme choice. The look would fail if it came back to
 stacked rounded cards, or if pink spread until it stopped meaning anything.
 
 ## Colour
+
+| Theme | 60% ground | 30% panel | 10% accent |
+| --- | --- | --- | --- |
+| Teal (default) | `#0C2F33` | Sand `#EEDCC3` | Pink `#E8669A` |
+| Indigo | `#20204F` | Pale lime `#DCEBC9` | Orange `#F28F2E` |
+| Daylight | `#D9E6EB` | Burgundy `#4A1420` | Yellow `#F2CB2E` |
+
+Each is split-complementary; `tokens.test.ts` checks the hues and the text contrast. Every theme defines the
+same colours for three surfaces (ground, panel, band), so a component picks up whatever it sits on.
+Teal and Indigo can also use a pure black ground. The rest of this section describes Teal.
 
 Base hue 186. Its complement is 6, so the split complements are 36 and 336, 30 degrees either side.
 
@@ -32,8 +43,8 @@ sand `#48595A`. All text pairs are at least 4.5:1. The split describes the app o
 
 - Kept is solid. Not yet is outlined. State never depends on colour alone.
 - Pink means "act here", so deleting doesn't use it. Destructive buttons are outlined and say what they do.
-- The Pure black theme stays, with black in place of teal. "Warm dark" becomes "Teal". The stored value
-  `warm` is unchanged, so no saved data needs migrating.
+- Saved settings migrate: Warm dark becomes Teal, and Pure black becomes Teal with the pure black option on.
+  `20270102000000_themes.sql` does the same for accounts.
 
 ## Type and shape
 
